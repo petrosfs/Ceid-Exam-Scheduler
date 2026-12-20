@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { roomParts } from '../utils/schedule';
 import { findRoom, mapsUrl } from '../data/rooms';
 import { translations } from '../utils/i18n';
@@ -8,8 +8,21 @@ import { Language } from '../types';
 export const RoomText: React.FC<{ room: string; rooms: Record<string, string>; language?: Language }> = ({ room, rooms, language = 'el' }) => {
   const t = translations[language];
   const [open, setOpen] = useState<string | null>(null);
+  const root = useRef<HTMLSpanElement>(null);
+  const id = useId();
+
+  // Close on Escape or a click/tap outside.
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); };
+    const onDown = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(null); };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onDown);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onDown); };
+  }, [open]);
+
   return (
-    <span className="relative">
+    <span ref={root} className="relative">
       {roomParts(room, rooms).map((p, i) => {
         const info = findRoom(p.code);
         const sep = i > 0 ? ', ' : '';
@@ -22,12 +35,12 @@ export const RoomText: React.FC<{ room: string; rooms: Record<string, string>; l
         return (
           <React.Fragment key={p.code + i}>
             {sep}
-            <button type="button" onClick={() => setOpen(open === p.code ? null : p.code)} aria-expanded={open === p.code}
+            <button type="button" onClick={() => setOpen(open === p.code ? null : p.code)} aria-expanded={open === p.code} aria-controls={`${id}-${i}`}
               className="underline decoration-dotted underline-offset-2 text-indigo-700 dark:text-indigo-300">
               {p.code}
             </button>
             {open === p.code && (
-              <span role="dialog" className="absolute left-0 top-6 z-30 w-64 p-3 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-lg text-xs font-normal text-slate-700 dark:text-slate-200 block">
+              <span id={`${id}-${i}`} className="absolute left-0 top-6 z-30 w-64 p-3 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 shadow-lg text-xs font-normal text-slate-700 dark:text-slate-200 block">
                 <span className="block font-semibold text-sm text-slate-900 dark:text-white">{p.title ?? info.name}</span>
                 <span className="block mt-0.5">{info.building}{info.floor ? ` · ${info.floor}` : ''}</span>
                 <span className="flex flex-wrap gap-3 mt-2">
