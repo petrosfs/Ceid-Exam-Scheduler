@@ -519,6 +519,56 @@
    "time": "13:00",
    "duration": 120,
    "category": "Επιλογής"
+  },
+  {
+   "name": "Διαδραστικές Τεχνολογίες",
+   "semester": "",
+   "room": "ΗΛ7",
+   "date": "2025-08-29",
+   "time": "15:00",
+   "duration": 180,
+   "category": "Επιλογής",
+   "fromAnnouncement": true
+  },
+  {
+   "name": "Ασφάλεια Υπολογιστών και Δικτύων",
+   "semester": "",
+   "room": "ΗΛ7",
+   "date": "2025-09-02",
+   "time": "18:00",
+   "duration": 180,
+   "category": "Επιλογής",
+   "fromAnnouncement": true
+  },
+  {
+   "name": "Ηλεκτροακουστική",
+   "semester": "",
+   "room": "ΗΛ5",
+   "date": "2025-09-03",
+   "time": "12:00",
+   "duration": 180,
+   "category": "Επιλογής",
+   "fromAnnouncement": true
+  },
+  {
+   "name": "Ρομποτική",
+   "semester": "",
+   "room": "ΑΠ1, ΑΠ5, ΑΠ6",
+   "date": "2025-09-10",
+   "time": "08:00",
+   "duration": 180,
+   "category": "Επιλογής",
+   "fromAnnouncement": true
+  },
+  {
+   "name": "Οπτικές Επικοινωνίες",
+   "semester": "",
+   "room": "ΗΛ4",
+   "date": "2025-09-19",
+   "time": "18:00",
+   "duration": 180,
+   "category": "Επιλογής",
+   "fromAnnouncement": true
   }
  ],
  "unnamed": []

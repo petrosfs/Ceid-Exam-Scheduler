@@ -17,6 +17,8 @@ export interface Exam {
   duration: number; // in minutes
   category: CourseCategory; // Was 'type'
   format?: string; // e.g., "Written", "Multiple Choice"
+  aliases?: string[]; // other names of the course, e.g. the full title from the announcements page
+  fromAnnouncement?: boolean; // taken from the announcements page, not the grid: the student should verify it
   rawDate?: string;
 }
 

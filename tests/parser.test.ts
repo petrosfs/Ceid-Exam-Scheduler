@@ -24,15 +24,16 @@ describe.each(['feb2025', 'jun2025', 'sep2025', 'feb2026', 'jun2026', 'feb2027']
 });
 
 describe('details checked by hand against the PDFs', () => {
+  // Counts include exams that appear only on the announcements page (fromAnnouncement).
   it('counts', () => {
-    expect(run('feb2025').exams).toHaveLength(78);
+    expect(run('feb2025').exams).toHaveLength(79);
     expect(run('jun2025').exams).toHaveLength(35);
-    expect(run('sep2025').exams).toHaveLength(52);
-    expect(run('feb2026').exams).toHaveLength(50);
+    expect(run('sep2025').exams).toHaveLength(57);
+    expect(run('feb2026').exams).toHaveLength(51);
     expect(run('feb2026').unnamed).toHaveLength(3);
     expect(run('jun2026').exams).toHaveLength(60);
     expect(run('jun2026').unnamed).toHaveLength(2);
-    expect(run('feb2027').exams).toHaveLength(88);
+    expect(run('feb2027').exams).toHaveLength(89);
   });
 
   it('takes the year from the announcements page (January exams of a schedule created in December)', () => {

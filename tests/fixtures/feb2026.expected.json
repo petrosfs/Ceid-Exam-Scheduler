@@ -499,6 +499,17 @@
    "time": "19:00",
    "duration": 120,
    "category": "Επιλογής"
+  },
+  {
+   "name": "Ρομποτική",
+   "code": "ΝΣΜ04",
+   "semester": "",
+   "room": "ΑΠ1",
+   "date": "2026-01-27",
+   "time": "08:00",
+   "duration": 180,
+   "category": "Επιλογής",
+   "fromAnnouncement": true
   }
  ],
  "unnamed": [

@@ -1,6 +1,8 @@
 // Parses CEID exam schedules (exported from aSc Timetables) from plain page data.
 // No AI and no server: the grid is reconstructed from the text positions and the drawn lines.
 import { Exam, CourseCategory } from '../types';
+import { Announcements, emptyAnnouncements, isAnnouncementsPage, pageLines, parseAnnouncements } from './announcements';
+import { codeTokens, normalizeCode } from './schedule';
 
 export interface TextItem { str: string; x: number; y: number; w: number; size: number }
 export interface HSeg { x0: number; x1: number; y: number }
@@ -10,6 +12,7 @@ export interface PageData { width: number; height: number; items: TextItem[]; se
 export interface ParseOutput {
   exams: Exam[];       // exams with a course name
   unnamed: Exam[];     // cells that have a room/time but no course name in the PDF
+  announcements: Announcements; // the PDF's first page (empty when it has none)
 }
 
 const DAYS = ['Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'];
@@ -108,14 +111,7 @@ interface YearInfo { year?: number; startsInJanuary?: boolean; createdYear?: num
 
 function detectYear(pages: PageData[]): YearInfo {
   const info: YearInfo = {};
-  // Rebuild the text line by line; pdf.js may split a word into touching pieces ("202" + "6.").
-  const items = [...(pages[0]?.items ?? [])].sort((a, b) => b.y - a.y || a.x - b.x);
-  let text = '';
-  items.forEach((t, i) => {
-    const prev = items[i - 1];
-    const touching = prev && Math.abs(prev.y - t.y) < 1 && t.x - (prev.x + prev.w) < 1;
-    text += (i === 0 ? '' : touching ? '' : ' ') + t.str;
-  });
+  const text = pageLines(pages[0]).map(l => l.text).join(' ');
   // e.g. "εξεταστική Ιανουαρίου-Φεβρουαρίου 2026", "εξεταστική Σεπτεμβρίου 2025"
   const m = text.match(/εξεταστικ[ήη]ς?\s+([^\d]{0,60}?)((?:19|20)\d{2})/iu);
   if (m) {
@@ -263,8 +259,24 @@ export function parseSchedule(pages: PageData[]): ParseOutput {
     seen.add(key);
     return true;
   });
+
+  const { announcements, extraExams } = isAnnouncementsPage(pages[0])
+    ? parseAnnouncements(pages[0], month => resolveYear(month, years))
+    : { announcements: emptyAnnouncements(), extraExams: [] as Exam[] };
+
+  const named = unique.filter(e => e.name || e.code).map(e => {
+    const aliases = [...new Set(codeTokens(e).map(c => announcements.aliases[c]).filter(Boolean))];
+    return aliases.length ? { ...e, aliases } : e;
+  });
+  // Announcement exams already in the grid on the same day and time are left out.
+  const sameName = (a: Exam, b: Exam) => normalizeCode(a.name) === normalizeCode(b.name);
+  const extras = extraExams.filter(x => !named.some(e =>
+    e.date === x.date && e.time === x.time &&
+    (codeTokens(x).some(c => codeTokens(e).includes(c)) || sameName(e, x))));
+
   return {
-    exams: unique.filter(e => e.name || e.code),
+    exams: [...named, ...extras],
     unnamed: unique.filter(e => !e.name && !e.code),
+    announcements,
   };
 }

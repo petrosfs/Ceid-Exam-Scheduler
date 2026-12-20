@@ -781,6 +781,17 @@
    "time": "15:00",
    "duration": 180,
    "category": "Επιλογής"
+  },
+  {
+   "name": "Ρομποτική",
+   "code": "ΝΣΜ04",
+   "semester": "",
+   "room": "ΑΠ5",
+   "date": "2025-01-18",
+   "time": "14:00",
+   "duration": 180,
+   "category": "Επιλογής",
+   "fromAnnouncement": true
   }
  ],
  "unnamed": []
