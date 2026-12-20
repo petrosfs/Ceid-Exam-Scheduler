@@ -69,6 +69,9 @@ describe('shouldOfferUpdate', () => {
   it('offers a newer version of the PDF the student loaded', () => {
     expect(shouldOfferUpdate(latest, 'old-sha', ['2027-01-20'])).toBe(true);
   });
+  it('does not offer a published schedule of an earlier period than the loaded one', () => {
+    expect(shouldOfferUpdate(latest, 'other-sha', ['2027-06-10', '2027-06-20'])).toBe(false);
+  });
   it('stays quiet when the student already has this PDF', () => {
     expect(shouldOfferUpdate(latest, 'abc', ['2027-01-20'])).toBe(false);
   });

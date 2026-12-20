@@ -68,7 +68,10 @@ export function parseLatestJson(raw: unknown): LatestSchedule | null {
  * a different version of the PDF they loaded, or (if we don't know which PDF they loaded) a later exam period.
  */
 export function shouldOfferUpdate(latest: LatestSchedule | null, loadedSha: string | null, savedDates: string[]): boolean {
-  if (!latest || !savedDates.some(Boolean)) return false;
+  const dates = savedDates.filter(Boolean).sort();
+  if (!latest || !dates.length) return false;
+  // A published schedule that ends before the loaded exams start is an earlier period, not an update.
+  if (latest.lastDate < dates[0]) return false;
   if (loadedSha) return loadedSha !== latest.sha256;
   return isNewerPeriod(savedDates, latest.firstDate);
 }
