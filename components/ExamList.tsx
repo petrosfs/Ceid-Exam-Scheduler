@@ -71,6 +71,8 @@ export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSet
               onToggleSelect={onToggleSelect}
               onSetSelected={onSetSelected}
               onUpdateReminders={onUpdateReminders}
+              onUpdateDuration={onUpdateDuration}
+              gaps={gaps}
               reminderLabel={m => reminderOptions.find(o => o.value === m)?.label ?? `${m}m`}
               reminderOptions={reminderOptions}
             />

@@ -15,13 +15,15 @@ interface Props {
   onToggleSelect: (id: string) => void;
   onSetSelected: (ids: string[], selected: boolean) => void;
   onUpdateReminders: (id: string, reminders: number[]) => void;
+  onUpdateDuration: (id: string, duration: number) => void;
+  gaps: Map<string, number>;
   reminderLabel: (minutes: number) => string;
   reminderOptions: { value: number; label: string }[];
 }
 
 /** One card for a course with several exam sessions (e.g. oral exams over several days): pick the sessions that are yours. */
 export const SessionGroupCard: React.FC<Props> = ({
-  group, language, conflicts, changedIds, nameOf, rooms: roomNames, onToggleSelect, onSetSelected, onUpdateReminders, reminderLabel, reminderOptions,
+  group, language, conflicts, changedIds, nameOf, rooms: roomNames, onToggleSelect, onSetSelected, onUpdateReminders, onUpdateDuration, gaps, reminderLabel, reminderOptions,
 }) => {
   const t = translations[language];
   const { sessions } = group;
@@ -56,6 +58,11 @@ export const SessionGroupCard: React.FC<Props> = ({
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wider uppercase bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
             {toGreekUpperCase(first.category === 'Άγνωστο' ? t.noCategory : first.category)}
           </span>
+          {first.fromAnnouncement && (
+            <span title={t.fromAnnouncementHint} className="text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wider uppercase bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300">
+              {toGreekUpperCase(t.fromAnnouncement)}
+            </span>
+          )}
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wider uppercase bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
             {toGreekUpperCase(fill(t.sessionsCount, { n: sessions.length }))}
           </span>
@@ -78,10 +85,22 @@ export const SessionGroupCard: React.FC<Props> = ({
         {sessions.map(s => {
           const overlaps = s.selected ? conflicts.get(s.id) : undefined;
           return (
-            <li key={s.id} className={`flex items-center gap-2 text-sm rounded-lg px-2 py-1 ${overlaps ? 'bg-red-100/70 dark:bg-red-900/30' : ''}`}>
+            <li key={s.id} className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm rounded-lg px-2 py-1 ${overlaps ? 'bg-red-100/70 dark:bg-red-900/30' : ''}`}>
               <input type="checkbox" checked={s.selected} onChange={() => onToggleSelect(s.id)} className="w-4 h-4 text-indigo-600 rounded-sm cursor-pointer" />
               <span className="font-medium text-slate-900 dark:text-slate-200 capitalize">{formatDate(s.date, t.locale)}</span>
-              <span className="text-slate-600 dark:text-slate-400">{s.time} · {s.duration} {t.minutes}</span>
+              <span className="text-slate-600 dark:text-slate-400">{s.time} ·</span>
+              <input
+                type="number" min="1" max="1440" value={s.duration}
+                onChange={e => onUpdateDuration(s.id, Number(e.target.value))}
+                aria-label={t.duration}
+                className="w-12 bg-slate-100 dark:bg-slate-700/50 rounded text-center text-xs font-bold text-slate-700 dark:text-slate-300"
+              />
+              <span className="text-xs text-slate-500">{t.minutes}</span>
+              {s.selected && gaps.get(s.id) !== undefined && (
+                <span className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                  {(() => { const g = gaps.get(s.id)!; return g === 0 ? t.studyNone : g === 1 ? t.studyDay : fill(t.studyDays, { n: g }); })()}
+                </span>
+              )}
               {rooms.length > 1 && <span className="text-slate-500">· <RoomText room={s.room} rooms={roomNames} language={language} /></span>}
               {changedIds.has(s.id) && <span className="text-[10px] font-bold px-1.5 rounded-full bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300">{toGreekUpperCase(t.changed)}</span>}
               {overlaps && <span title={fill(t.conflictWith, { names: overlaps.map(nameOf).join(', ') })} className="text-[10px] font-bold px-1.5 rounded-full bg-red-600 text-white">{toGreekUpperCase(t.conflict)}</span>}
@@ -94,7 +113,7 @@ export const SessionGroupCard: React.FC<Props> = ({
       </ul>
 
       <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/50 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.reminders}:</span>
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.reminders} ({t.remindersAllSessions}):</span>
         {reminders.map(m => (
           <span key={m} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
             {reminderLabel(m)}
