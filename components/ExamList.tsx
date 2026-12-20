@@ -3,6 +3,7 @@ import { ExamWithSelection, Language } from '../types';
 import { getGoogleCalendarLink } from '../utils/ics';
 import { groupSessions } from '../utils/schedule';
 import { SessionGroupCard } from './SessionGroupCard';
+import { RoomText } from './RoomText';
 import { translations, toGreekUpperCase, formatDate, fill } from '../utils/i18n';
 
 interface ExamListProps {
@@ -16,9 +17,10 @@ interface ExamListProps {
   changedIds: Set<string>;            // exams that changed since the previous PDF
   gaps: Map<string, number>;          // exam id -> free days before it
   nameOf: (id: string) => string;
+  rooms: Record<string, string>;      // room abbreviation -> full name, from the PDF
 }
 
-export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSetSelected, onUpdateDuration, onUpdateReminders, language, conflicts, changedIds, gaps, nameOf }) => {
+export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSetSelected, onUpdateDuration, onUpdateReminders, language, conflicts, changedIds, gaps, nameOf, rooms }) => {
   const t = translations[language];
 
   const reminderOptions = [
@@ -65,6 +67,7 @@ export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSet
               conflicts={conflicts}
               changedIds={changedIds}
               nameOf={nameOf}
+              rooms={rooms}
               onToggleSelect={onToggleSelect}
               onSetSelected={onSetSelected}
               onUpdateReminders={onUpdateReminders}
@@ -175,7 +178,7 @@ export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSet
               <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
               </svg>
-              <span>{t.room}: <span className="font-semibold text-slate-700 dark:text-slate-300">{exam.room}</span></span>
+              <span>{t.room}: <span className="font-semibold text-slate-700 dark:text-slate-300"><RoomText room={exam.room} rooms={rooms} /></span></span>
             </div>
 
             {/* Exam Format if present */}
@@ -193,7 +196,7 @@ export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSet
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 text-slate-400 dark:text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 19.477 5.754 20 7.5 20s3.332-.477 4.5-1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 19.477 18.247 20 16.5 20c-1.746 0-3.332-.477-4.5-1.253" />
                 </svg>
-                <span>{t.semester}: {exam.semester}</span>
+                <span>{t.semester}: {exam.semester || '—'}</span>
               </div>
               
               <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-700/50 px-2 py-1 rounded-lg border border-transparent hover:border-slate-300 dark:hover:border-slate-600 transition-all">

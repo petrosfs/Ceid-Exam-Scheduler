@@ -3,6 +3,7 @@ import { ExamGroup } from '../utils/schedule';
 import { getGoogleCalendarLink } from '../utils/ics';
 import { translations, toGreekUpperCase, formatDate, fill } from '../utils/i18n';
 import { Language } from '../types';
+import { RoomText } from './RoomText';
 
 interface Props {
   group: ExamGroup;
@@ -10,6 +11,7 @@ interface Props {
   conflicts: Map<string, string[]>;
   changedIds: Set<string>;
   nameOf: (id: string) => string;
+  rooms: Record<string, string>;
   onToggleSelect: (id: string) => void;
   onSetSelected: (ids: string[], selected: boolean) => void;
   onUpdateReminders: (id: string, reminders: number[]) => void;
@@ -19,7 +21,7 @@ interface Props {
 
 /** One card for a course with several exam sessions (e.g. oral exams over several days): pick the sessions that are yours. */
 export const SessionGroupCard: React.FC<Props> = ({
-  group, language, conflicts, changedIds, nameOf, onToggleSelect, onSetSelected, onUpdateReminders, reminderLabel, reminderOptions,
+  group, language, conflicts, changedIds, nameOf, rooms: roomNames, onToggleSelect, onSetSelected, onUpdateReminders, reminderLabel, reminderOptions,
 }) => {
   const t = translations[language];
   const { sessions } = group;
@@ -68,7 +70,7 @@ export const SessionGroupCard: React.FC<Props> = ({
       <h3 className="font-bold text-slate-800 dark:text-slate-100 text-lg leading-tight mb-1">{first.name}</h3>
       {first.aliases?.map(alias => <p key={alias} className="text-xs text-slate-500 dark:text-slate-400 mb-1">{alias}</p>)}
       <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-        {t.room}: <span className="font-semibold text-slate-700 dark:text-slate-300">{rooms.join(' / ')}</span>
+        {t.room}: <span className="font-semibold text-slate-700 dark:text-slate-300">{rooms.map((r, i) => <React.Fragment key={r}>{i > 0 && ' / '}<RoomText room={r} rooms={roomNames} /></React.Fragment>)}</span>
         {first.format ? ` · ${first.format}` : ''} · {t.semester}: {first.semester} · {t.sessionsHint}
       </p>
 
@@ -80,7 +82,7 @@ export const SessionGroupCard: React.FC<Props> = ({
               <input type="checkbox" checked={s.selected} onChange={() => onToggleSelect(s.id)} className="w-4 h-4 text-indigo-600 rounded-sm cursor-pointer" />
               <span className="font-medium text-slate-900 dark:text-slate-200 capitalize">{formatDate(s.date, t.locale)}</span>
               <span className="text-slate-600 dark:text-slate-400">{s.time} · {s.duration} {t.minutes}</span>
-              {rooms.length > 1 && <span className="text-slate-500">· {s.room}</span>}
+              {rooms.length > 1 && <span className="text-slate-500">· <RoomText room={s.room} rooms={roomNames} /></span>}
               {changedIds.has(s.id) && <span className="text-[10px] font-bold px-1.5 rounded-full bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300">{toGreekUpperCase(t.changed)}</span>}
               {overlaps && <span title={fill(t.conflictWith, { names: overlaps.map(nameOf).join(', ') })} className="text-[10px] font-bold px-1.5 rounded-full bg-red-600 text-white">{toGreekUpperCase(t.conflict)}</span>}
               <a href={getGoogleCalendarLink(s)} target="_blank" rel="noreferrer" className="ml-auto text-slate-400 hover:text-indigo-600" title={t.addOneToGCal} aria-label={t.addOneToGCal}>

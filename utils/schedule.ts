@@ -165,3 +165,12 @@ export function groupSessions(exams: ExamWithSelection[]): ExamGroup[] {
   for (const g of groups.values()) g.sessions.sort((a, b) => startMinutes(a) - startMinutes(b));
   return [...groups.values()];
 }
+
+// ---------- rooms ----------
+
+export interface RoomPart { code: string; title?: string }
+
+/** "ΑΦΕ,Γ" -> [{code:'ΑΦΕ', title:'Αμφιθέατρο Φοιτητικής Εστίας'}, {code:'Γ'}], using the PDF's room abbreviations. */
+export function roomParts(room: string, rooms: Record<string, string>): RoomPart[] {
+  return room.split(',').map(s => s.trim()).filter(Boolean).map(code => (rooms[code] ? { code, title: rooms[code] } : { code }));
+}

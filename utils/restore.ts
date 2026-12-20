@@ -31,3 +31,20 @@ export function restoreExams(raw: unknown, defaultReminders: number[]): ExamWith
       };
     });
 }
+
+import type { Announcements } from './announcements';
+
+const stringRecord = (v: unknown): Record<string, string> =>
+  v && typeof v === 'object' && !Array.isArray(v)
+    ? Object.fromEntries(Object.entries(v as Record<string, unknown>).filter(([, x]) => typeof x === 'string')) as Record<string, string>
+    : {};
+
+/** Saved announcements from localStorage, or empty ones when missing or malformed. */
+export function restoreAnnouncements(raw: unknown): Announcements {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  return {
+    items: Array.isArray(r.items) ? r.items.filter((x): x is string => typeof x === 'string') : [],
+    rooms: stringRecord(r.rooms),
+    aliases: stringRecord(r.aliases),
+  };
+}

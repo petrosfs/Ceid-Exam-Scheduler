@@ -7,7 +7,9 @@ import { PrintView } from './components/PrintView';
 import { GoogleImportGuide } from './components/GoogleImportGuide';
 import { translations, toGreekUpperCase, formatDate, fill } from './utils/i18n';
 import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, ExamChange, matchesSearch } from './utils/schedule';
-import { restoreExams as restoreSaved } from './utils/restore';
+import { restoreExams as restoreSaved, restoreAnnouncements } from './utils/restore';
+import { AnnouncementsPanel } from './components/AnnouncementsPanel';
+import { emptyAnnouncements, type Announcements } from './utils/announcements';
 import { load, save, remove, KEYS } from './utils/storage';
 
 type SortField = 'date' | 'name' | 'semester';
@@ -90,6 +92,7 @@ function AppContent() {
   const [myCourses, setMyCourses] = useState<Set<string>>(() => new Set(load<string[]>(KEYS.myCourses) ?? []));
   const [autoSelected, setAutoSelected] = useState(0);
   const [changes, setChanges] = useState<ExamChange[] | null>(null);
+  const [announcements, setAnnouncements] = useState<Announcements>(() => restoreAnnouncements(load(KEYS.announcements)));
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = load<string>(KEYS.theme);
     if (saved === 'dark' || saved === 'light') return saved;
@@ -227,6 +230,8 @@ function AppContent() {
       const result = await parseSchedulePdf(data, f => setAnalysisProgress(f * 100));
 
       if (result.exams.length === 0 && result.unnamed.length === 0) throw new Error(t.noExamsInFile);
+      setAnnouncements(result.announcements);
+      save(KEYS.announcements, result.announcements);
 
       const named = toSelectable(result.exams);
       if (result.unnamed.length > 0) {
@@ -267,7 +272,9 @@ function AppContent() {
     setFoundCount(0);
     setChanges(null);
     setAutoSelected(0);
+    setAnnouncements(emptyAnnouncements());
     remove(KEYS.exams);
+    remove(KEYS.announcements);
   };
 
   // ---------- edits ----------
@@ -504,6 +511,7 @@ function AppContent() {
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {renderNotices()}
+        <AnnouncementsPanel announcements={announcements} language={language} />
         {view === 'list' ? (
           <ExamList
             exams={filteredExams}
@@ -516,6 +524,7 @@ function AppContent() {
             changedIds={changedIds}
             gaps={gaps}
             nameOf={id => nameById.get(id) ?? ''}
+            rooms={announcements.rooms}
           />
         ) : (
           <CalendarView exams={selectedExams} conflicts={conflicts} gaps={gaps} language={language} />
