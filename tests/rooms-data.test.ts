@@ -25,4 +25,17 @@ describe('room locations', () => {
   it('builds a Google Maps link from the coordinates', () => {
     expect(mapsUrl(findRoom('ΠΑΜ17')!)).toBe('https://www.google.com/maps/search/?api=1&query=38.287629,21.783357');
   });
+  it('places ΑΣ and ΥΚ at the CEID rooms, not at the map view of the department page', () => {
+    const ceid = ['Γ', 'Δ1', 'Δ2', 'Β', 'Ε1', 'Ε2'].map(c => findRoom(c)!);
+    for (const code of ['ΑΣ', 'ΥΚ']) {
+      const r = findRoom(code)!;
+      expect(r.lng!).toBeGreaterThanOrEqual(Math.min(...ceid.map(x => x.lng!)));
+      expect(r.lng!).toBeLessThanOrEqual(Math.max(...ceid.map(x => x.lng!)));
+    }
+  });
+  it('offers a map search, not a pin, for a room without official coordinates', () => {
+    const r = findRoom('ΑΦΕ')!;
+    expect(r.lat).toBeUndefined();
+    expect(mapsUrl(r)).toBe('https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent('Φοιτητική Εστία Πανεπιστημίου Πατρών'));
+  });
 });

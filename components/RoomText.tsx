@@ -44,7 +44,7 @@ export const RoomText: React.FC<{ room: string; rooms: Record<string, string>; l
                 <span className="block font-semibold text-sm text-slate-900 dark:text-white">{p.title ?? info.name}</span>
                 <span className="block mt-0.5">{info.building}{info.floor ? ` · ${info.floor}` : ''}</span>
                 <span className="flex flex-wrap gap-3 mt-2">
-                  {url && <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-indigo-600 dark:text-indigo-400 underline">{t.roomOpenMap}</a>}
+                  {url && <a href={url} target="_blank" rel="noreferrer" className="font-semibold text-indigo-600 dark:text-indigo-400 underline">{info.lat === undefined ? t.roomSearchMap : t.roomOpenMap}</a>}
                   {info.floorPlanUrl && <a href={info.floorPlanUrl} target="_blank" rel="noreferrer" className="font-semibold text-indigo-600 dark:text-indigo-400 underline">{t.roomFloorPlan}</a>}
                 </span>
                 {!url && <span className="block mt-2 text-slate-500">{t.roomNoLocation}</span>}

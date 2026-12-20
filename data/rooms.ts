@@ -12,13 +12,16 @@ export interface RoomInfo {
   lat?: number;
   lng?: number;
   floorPlanUrl?: string;
+  mapsQuery?: string;    // a map search for rooms without published coordinates
   source: string;
 }
 
 const CEID = 'Κτίριο Μηχανικών Η/Υ & Πληροφορικής';
 const CEID_PLAN = 'https://www.ceid.upatras.gr/wp-content/uploads/2021/10/building-map_0.pdf';
 const CEID_PAGE = 'https://www.ceid.upatras.gr/department-ent/infrastructure';
-const CEID_LAT = 38.2904948, CEID_LNG = 21.7937291; // CEID building page map link
+// The department page's map link is a view centre ~150 m west of the building, so rooms the directory does not list
+// (ΑΣ, ΥΚ) are placed at the centre of the CEID rooms it does list (Γ, Β, Δ1, Δ2, Ε1, Ε2).
+const CEID_LAT = 38.29061, CEID_LNG = 21.79513;
 const ENG = 'Αμφιθεατρικά Συγκροτήματα Πολυτεχνικής Σχολής';
 const MY = (slug: string) => `https://my.upatras.gr/en/class/${slug}/`;
 
@@ -31,7 +34,7 @@ export const ROOMS: RoomInfo[] = [
   { code: 'Ε2', name: 'Αίθουσα Ε2 (Ε0.2)', building: CEID, floor: 'Ισόγειο', lat: 38.2905268, lng: 21.7954379, floorPlanUrl: CEID_PLAN, source: MY('e2') },
   { code: 'ΑΣ', name: 'Αίθουσα Συνελεύσεων', building: CEID, lat: CEID_LAT, lng: CEID_LNG, floorPlanUrl: CEID_PLAN, source: CEID_PAGE },
   { code: 'ΥΚ', name: 'Υπολογιστικό Κέντρο', building: CEID, floor: '2ος όροφος', lat: CEID_LAT, lng: CEID_LNG, floorPlanUrl: CEID_PLAN, source: CEID_PLAN },
-  { code: 'ΑΦΕ', name: 'Αμφιθέατρο Φοιτητικής Εστίας', building: 'Φοιτητική Εστία', source: 'https://www.ceid.upatras.gr/assets/2026/12/Exams_Winter_27.pdf' },
+  { code: 'ΑΦΕ', name: 'Αμφιθέατρο Φοιτητικής Εστίας', building: 'Φοιτητική Εστία', mapsQuery: 'Φοιτητική Εστία Πανεπιστημίου Πατρών', source: 'https://www.ceid.upatras.gr/assets/2026/12/Exams_Winter_27.pdf' },
   { code: 'ΗΛ4', name: 'Αίθουσα ΗΛ4', building: 'Επέκταση Ηλεκτρολόγων', floor: 'Ισόγειο', lat: 38.288025, lng: 21.78988, source: MY('hl4') },
   { code: 'ΗΛ5', name: 'Αίθουσα ΗΛ5', building: 'Επέκταση Ηλεκτρολόγων', floor: 'Ισόγειο', lat: 38.288021, lng: 21.789891, source: MY('hl5') },
   { code: 'ΗΛ6', name: 'Αίθουσα ΗΛ6', building: 'Κτίριο Ηλεκτρολόγων Μηχανικών & Τεχνολογίας Υπολογιστών', floor: 'Ισόγειο', lat: 38.288627, lng: 21.78951, source: MY('hl6') },
@@ -51,5 +54,6 @@ const byCode = new Map(ROOMS.map(r => [normalizeCode(r.code), r]));
 export const findRoom = (code: string): RoomInfo | undefined => byCode.get(normalizeCode(code));
 
 export const mapsUrl = (r: RoomInfo): string | undefined =>
-  r.lat === undefined || r.lng === undefined ? undefined
-    : `https://www.google.com/maps/search/?api=1&query=${r.lat.toFixed(6)},${r.lng.toFixed(6)}`;
+  r.lat !== undefined && r.lng !== undefined
+    ? `https://www.google.com/maps/search/?api=1&query=${r.lat.toFixed(6)},${r.lng.toFixed(6)}`
+    : r.mapsQuery ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(r.mapsQuery)}` : undefined;
