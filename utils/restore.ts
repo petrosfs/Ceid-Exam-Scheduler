@@ -26,6 +26,7 @@ export function restoreExams(raw: unknown, defaultReminders: number[]): ExamWith
         format: e.format ? String(e.format) : undefined,
         aliases: aliases.length ? aliases : undefined,
         fromAnnouncement: e.fromAnnouncement === true ? true : undefined,
+        unnamed: e.unnamed === true ? true : undefined,
         selected: e.selected !== false,
         reminders,
       };

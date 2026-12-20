@@ -249,7 +249,7 @@ function AppContent() {
       const named = toSelectable(result.exams);
       if (result.unnamed.length > 0) {
         setPendingExams(named);
-        setUnnamedExams(toSelectable(result.unnamed.map(e => ({ ...e, name: t.unknownCourse }))));
+        setUnnamedExams(toSelectable(result.unnamed.map(e => ({ ...e, name: t.unknownCourse, unnamed: true }))));
         setStatus('confirming');
         setShowUnnamedModal(true);
       } else {

@@ -33,3 +33,11 @@ describe('groupSessions', () => {
     expect(groups).toHaveLength(1);
   });
 });
+
+describe('groupSessions and cells without a course name', () => {
+  it('never merges unnamed cells, even when they share the placeholder name', () => {
+    const a = { ...ex('u1', '', 'Άγνωστο μάθημα', 'Επιλογής Χειμερινό', '2026-02-05'), code: undefined, unnamed: true };
+    const b = { ...ex('u2', '', 'Άγνωστο μάθημα', 'Επιλογής Χειμερινό', '2026-02-06'), code: undefined, unnamed: true };
+    expect(groupSessions([a, b])).toHaveLength(2);
+  });
+});

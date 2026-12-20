@@ -157,7 +157,8 @@ export interface ExamGroup { key: string; sessions: ExamWithSelection[] }
 export function groupSessions(exams: ExamWithSelection[]): ExamGroup[] {
   const groups = new Map<string, ExamGroup>();
   for (const e of exams) {
-    const key = `${primaryKey(e)}|${e.semester}`;
+    // Cells without a course name share a placeholder name; never treat them as one course.
+    const key = e.unnamed ? `unnamed|${e.id}` : `${primaryKey(e)}|${e.semester}`;
     const g = groups.get(key);
     if (g) g.sessions.push(e);
     else groups.set(key, { key, sessions: [e] });
