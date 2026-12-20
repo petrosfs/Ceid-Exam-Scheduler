@@ -148,3 +148,20 @@ export function matchesSearch(exam: Exam, query: string): boolean {
   const haystack = fold([exam.name, ...(exam.aliases ?? []), exam.code, exam.room, exam.semester, exam.format].join(' '));
   return words.every(w => haystack.includes(w));
 }
+
+// ---------- grouping sessions of one course ----------
+
+export interface ExamGroup { key: string; sessions: ExamWithSelection[] }
+
+/** Groups exams of the same course and semester page (e.g. the 6 oral sessions of one course), keeping first-seen order. */
+export function groupSessions(exams: ExamWithSelection[]): ExamGroup[] {
+  const groups = new Map<string, ExamGroup>();
+  for (const e of exams) {
+    const key = `${primaryKey(e)}|${e.semester}`;
+    const g = groups.get(key);
+    if (g) g.sessions.push(e);
+    else groups.set(key, { key, sessions: [e] });
+  }
+  for (const g of groups.values()) g.sessions.sort((a, b) => startMinutes(a) - startMinutes(b));
+  return [...groups.values()];
+}

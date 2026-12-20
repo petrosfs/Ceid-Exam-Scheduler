@@ -1,0 +1,113 @@
+import React, { useEffect, useRef } from 'react';
+import { ExamGroup } from '../utils/schedule';
+import { getGoogleCalendarLink } from '../utils/ics';
+import { translations, toGreekUpperCase, formatDate, fill } from '../utils/i18n';
+import { Language } from '../types';
+
+interface Props {
+  group: ExamGroup;
+  language: Language;
+  conflicts: Map<string, string[]>;
+  changedIds: Set<string>;
+  nameOf: (id: string) => string;
+  onToggleSelect: (id: string) => void;
+  onSetSelected: (ids: string[], selected: boolean) => void;
+  onUpdateReminders: (id: string, reminders: number[]) => void;
+  reminderLabel: (minutes: number) => string;
+  reminderOptions: { value: number; label: string }[];
+}
+
+/** One card for a course with several exam sessions (e.g. oral exams over several days): pick the sessions that are yours. */
+export const SessionGroupCard: React.FC<Props> = ({
+  group, language, conflicts, changedIds, nameOf, onToggleSelect, onSetSelected, onUpdateReminders, reminderLabel, reminderOptions,
+}) => {
+  const t = translations[language];
+  const { sessions } = group;
+  const first = sessions[0];
+  const selectedCount = sessions.filter(s => s.selected).length;
+  const anyConflict = sessions.some(s => s.selected && conflicts.has(s.id));
+  const rooms = [...new Set(sessions.map(s => s.room))];
+  const allBox = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (allBox.current) allBox.current.indeterminate = selectedCount > 0 && selectedCount < sessions.length;
+  }, [selectedCount, sessions.length]);
+
+  const ids = sessions.map(s => s.id);
+  const reminders = first.reminders;
+  const setReminders = (next: number[]) => ids.forEach(id => onUpdateReminders(id, next));
+
+  return (
+    <div className={`relative p-5 rounded-xl border transition-all duration-200 flex flex-col h-full ${
+      anyConflict ? 'border-red-500 bg-red-50/40 dark:bg-red-900/20 shadow-md'
+        : selectedCount ? 'border-indigo-500 bg-indigo-50/30 dark:bg-indigo-900/20 shadow-md shadow-indigo-100 dark:shadow-none'
+        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'}`}>
+      <div className="flex items-center gap-3 mb-3">
+        <input
+          ref={allBox}
+          type="checkbox"
+          checked={selectedCount === sessions.length}
+          onChange={() => onSetSelected(ids, selectedCount !== sessions.length)}
+          aria-label={first.name}
+          className="w-5 h-5 text-indigo-600 rounded-sm border-slate-300 dark:border-slate-600 cursor-pointer"
+        />
+        <div className="flex flex-wrap gap-1.5">
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wider uppercase bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
+            {toGreekUpperCase(first.category === 'Άγνωστο' ? t.noCategory : first.category)}
+          </span>
+          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wider uppercase bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
+            {toGreekUpperCase(fill(t.sessionsCount, { n: sessions.length }))}
+          </span>
+          {first.code && (
+            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wider uppercase bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-600">
+              {first.code}
+            </span>
+          )}
+        </div>
+      </div>
+
+      <h3 className="font-bold text-slate-800 dark:text-slate-100 text-lg leading-tight mb-1">{first.name}</h3>
+      {first.aliases?.map(alias => <p key={alias} className="text-xs text-slate-500 dark:text-slate-400 mb-1">{alias}</p>)}
+      <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
+        {t.room}: <span className="font-semibold text-slate-700 dark:text-slate-300">{rooms.join(' / ')}</span>
+        {first.format ? ` · ${first.format}` : ''} · {t.semester}: {first.semester} · {t.sessionsHint}
+      </p>
+
+      <ul className="space-y-1.5 grow">
+        {sessions.map(s => {
+          const overlaps = s.selected ? conflicts.get(s.id) : undefined;
+          return (
+            <li key={s.id} className={`flex items-center gap-2 text-sm rounded-lg px-2 py-1 ${overlaps ? 'bg-red-100/70 dark:bg-red-900/30' : ''}`}>
+              <input type="checkbox" checked={s.selected} onChange={() => onToggleSelect(s.id)} className="w-4 h-4 text-indigo-600 rounded-sm cursor-pointer" />
+              <span className="font-medium text-slate-900 dark:text-slate-200 capitalize">{formatDate(s.date, t.locale)}</span>
+              <span className="text-slate-600 dark:text-slate-400">{s.time} · {s.duration} {t.minutes}</span>
+              {rooms.length > 1 && <span className="text-slate-500">· {s.room}</span>}
+              {changedIds.has(s.id) && <span className="text-[10px] font-bold px-1.5 rounded-full bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300">{toGreekUpperCase(t.changed)}</span>}
+              {overlaps && <span title={fill(t.conflictWith, { names: overlaps.map(nameOf).join(', ') })} className="text-[10px] font-bold px-1.5 rounded-full bg-red-600 text-white">{toGreekUpperCase(t.conflict)}</span>}
+              <a href={getGoogleCalendarLink(s)} target="_blank" rel="noreferrer" className="ml-auto text-slate-400 hover:text-indigo-600" title={t.addOneToGCal} aria-label={t.addOneToGCal}>
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-700/50 flex flex-wrap items-center gap-2">
+        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">{t.reminders}:</span>
+        {reminders.map(m => (
+          <span key={m} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200">
+            {reminderLabel(m)}
+            <button onClick={() => setReminders(reminders.filter(x => x !== m))} className="hover:text-red-500" aria-label="×">×</button>
+          </span>
+        ))}
+        <select
+          value={0}
+          onChange={e => { const m = Number(e.target.value); if (m && !reminders.includes(m)) setReminders([...reminders, m].sort((a, b) => a - b)); }}
+          className="bg-transparent text-xs text-indigo-600 dark:text-indigo-400 font-medium cursor-pointer"
+        >
+          <option value={0} disabled>{t.addReminder}</option>
+          {reminderOptions.filter(o => !reminders.includes(o.value)).map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      </div>
+    </div>
+  );
+};

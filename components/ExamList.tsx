@@ -1,11 +1,14 @@
 import React from 'react';
 import { ExamWithSelection, Language } from '../types';
 import { getGoogleCalendarLink } from '../utils/ics';
+import { groupSessions } from '../utils/schedule';
+import { SessionGroupCard } from './SessionGroupCard';
 import { translations, toGreekUpperCase, formatDate, fill } from '../utils/i18n';
 
 interface ExamListProps {
   exams: ExamWithSelection[];
   onToggleSelect: (id: string) => void;
+  onSetSelected: (ids: string[], selected: boolean) => void;
   onUpdateDuration: (id: string, duration: number) => void;
   onUpdateReminders: (id: string, reminders: number[]) => void;
   language: Language;
@@ -15,7 +18,7 @@ interface ExamListProps {
   nameOf: (id: string) => string;
 }
 
-export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onUpdateDuration, onUpdateReminders, language, conflicts, changedIds, gaps, nameOf }) => {
+export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSetSelected, onUpdateDuration, onUpdateReminders, language, conflicts, changedIds, gaps, nameOf }) => {
   const t = translations[language];
 
   const reminderOptions = [
@@ -52,7 +55,25 @@ export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onUpd
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      {exams.map((exam) => {
+      {groupSessions(exams).map((group) => {
+        if (group.sessions.length > 1) {
+          return (
+            <SessionGroupCard
+              key={group.key}
+              group={group}
+              language={language}
+              conflicts={conflicts}
+              changedIds={changedIds}
+              nameOf={nameOf}
+              onToggleSelect={onToggleSelect}
+              onSetSelected={onSetSelected}
+              onUpdateReminders={onUpdateReminders}
+              reminderLabel={m => reminderOptions.find(o => o.value === m)?.label ?? `${m}m`}
+              reminderOptions={reminderOptions}
+            />
+          );
+        }
+        const exam = group.sessions[0];
         const overlaps = conflicts.get(exam.id);
         const gap = gaps.get(exam.id);
         return (

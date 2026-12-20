@@ -273,6 +273,10 @@ function AppContent() {
   // ---------- edits ----------
 
   const toggleSelect = (id: string) => setExams(prev => prev.map(e => e.id === id ? { ...e, selected: !e.selected } : e));
+  const setSelected = (ids: string[], selected: boolean) => {
+    const set = new Set(ids);
+    setExams(prev => prev.map(e => set.has(e.id) ? { ...e, selected } : e));
+  };
   const updateExamDuration = (id: string, duration: number) => setExams(prev => prev.map(e => e.id === id ? { ...e, duration } : e));
   const updateExamReminders = (id: string, reminders: number[]) => setExams(prev => prev.map(e => e.id === id ? { ...e, reminders } : e));
 
@@ -504,6 +508,7 @@ function AppContent() {
           <ExamList
             exams={filteredExams}
             onToggleSelect={toggleSelect}
+            onSetSelected={setSelected}
             onUpdateDuration={updateExamDuration}
             onUpdateReminders={updateExamReminders}
             language={language}
