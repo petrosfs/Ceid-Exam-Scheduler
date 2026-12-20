@@ -17,7 +17,7 @@ const run = (name: string) => {
 };
 const find = (name: string, code: string) => run(name).exams.filter(e => e.code?.includes(code));
 
-describe.each(['feb2025', 'jun2025', 'sep2025', 'feb2026'])('%s schedule', name => {
+describe.each(['feb2025', 'jun2025', 'sep2025', 'feb2026', 'jun2026', 'feb2027'])('%s schedule', name => {
   it('matches the reviewed output', () => {
     expect(run(name)).toEqual(load(name).expected);
   });
@@ -30,6 +30,9 @@ describe('details checked by hand against the PDFs', () => {
     expect(run('sep2025').exams).toHaveLength(52);
     expect(run('feb2026').exams).toHaveLength(50);
     expect(run('feb2026').unnamed).toHaveLength(3);
+    expect(run('jun2026').exams).toHaveLength(60);
+    expect(run('jun2026').unnamed).toHaveLength(2);
+    expect(run('feb2027').exams).toHaveLength(88);
   });
 
   it('takes the year from the announcements page (January exams of a schedule created in December)', () => {
