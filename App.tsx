@@ -97,6 +97,7 @@ function AppContent() {
   const [changes, setChanges] = useState<ExamChange[] | null>(null);
   const [announcements, setAnnouncements] = useState<Announcements>(() => restoreAnnouncements(load(KEYS.announcements)));
   const [latest, setLatest] = useState<LatestSchedule | null>(null);
+  const [progressError, setProgressError] = useState<string | null>(null);
   const [progressImport, setProgressImport] = useState<{ courses: ProgressCourse[]; matched: Map<string, string[]>; unmatched: ProgressCourse[] } | null>(null);
   const [loadedSha, setLoadedSha] = useState<string | null>(() => load<string>(KEYS.lastScheduleSha));
 
@@ -273,9 +274,19 @@ function AppContent() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
-    const courses = pendingCourses(parseProgressExport(await file.arrayBuffer()));
-    const { matched, unmatched } = matchCourses(courses, exams);
-    setProgressImport({ courses, matched, unmatched });
+    try {
+      const all = parseProgressExport(await file.arrayBuffer());
+      if (!all.length) {
+        setProgressError(t.progressWrongFile);
+        return;
+      }
+      setProgressError(null);
+      const courses = pendingCourses(all);
+      const { matched, unmatched } = matchCourses(courses, exams);
+      setProgressImport({ courses, matched, unmatched });
+    } catch {
+      setProgressError(t.progressWrongFile);
+    }
   };
 
   const applyProgressImport = () => {
@@ -432,6 +443,12 @@ function AppContent() {
     const conflictCount = [...conflicts.keys()].length;
     return (
       <div className="space-y-3 mb-6">
+        {progressError && (
+          <div role="alert" className="p-3 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-900/20 text-sm text-red-800 dark:text-red-200 flex items-start gap-3">
+            <span className="grow">{progressError}</span>
+            <button onClick={() => setProgressError(null)} aria-label="×" className="font-bold">×</button>
+          </div>
+        )}
         {offerUpdate && latest && (
           <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-900/20 text-sm text-emerald-900 dark:text-emerald-100 flex flex-wrap items-center gap-x-4 gap-y-2">
             <span>{fill(t.latestNewer, { title: latest.title })}</span>
