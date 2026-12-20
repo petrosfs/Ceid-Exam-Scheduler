@@ -97,6 +97,11 @@ export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onUpd
                     {toGreekUpperCase(t.changed)}
                   </span>
                 )}
+                {exam.fromAnnouncement && (
+                  <span title={t.fromAnnouncementHint} className="text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wider uppercase bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300">
+                    {toGreekUpperCase(t.fromAnnouncement)}
+                  </span>
+                )}
                 {exam.code && (
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wider uppercase bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-600">
                     {exam.code}
@@ -122,6 +127,9 @@ export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onUpd
           <h3 className="font-bold text-slate-800 dark:text-slate-100 text-lg leading-tight mb-2 min-h-14 flex items-center">
             {exam.name}
           </h3>
+          {exam.aliases?.map(alias => (
+            <p key={alias} className="text-xs text-slate-500 dark:text-slate-400 -mt-1 mb-2">{alias}</p>
+          ))}
 
           {overlaps && (
             <p className="text-xs text-red-700 dark:text-red-300 mb-2">{fill(t.conflictWith, { names: overlaps.map(nameOf).join(', ') })}</p>

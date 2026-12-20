@@ -136,3 +136,15 @@ export function diffSchedules(prev: Exam[], next: Exam[]): ExamChange[] | null {
   const when = (c: ExamChange) => startMinutes((c.after ?? c.before)!);
   return changes.sort((x, y) => when(x) - when(y));
 }
+
+// ---------- search ----------
+
+const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** True when every word of the query appears in the exam's name, other names, code, room, semester or format (accents and case ignored). */
+export function matchesSearch(exam: Exam, query: string): boolean {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const haystack = fold([exam.name, ...(exam.aliases ?? []), exam.code, exam.room, exam.semester, exam.format].join(' '));
+  return words.every(w => haystack.includes(w));
+}

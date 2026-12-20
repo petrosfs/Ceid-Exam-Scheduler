@@ -6,7 +6,8 @@ import { CalendarView } from './components/CalendarView';
 import { PrintView } from './components/PrintView';
 import { GoogleImportGuide } from './components/GoogleImportGuide';
 import { translations, toGreekUpperCase, formatDate, fill } from './utils/i18n';
-import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, ExamChange } from './utils/schedule';
+import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, ExamChange, matchesSearch } from './utils/schedule';
+import { restoreExams as restoreSaved } from './utils/restore';
 import { load, save, remove, KEYS } from './utils/storage';
 
 type SortField = 'date' | 'name' | 'semester';
@@ -61,34 +62,7 @@ class ErrorBoundary extends React.Component<{ children?: React.ReactNode }, Erro
   }
 }
 
-/** Validates exams restored from localStorage (older versions stored slightly different shapes). */
-function restoreExams(raw: unknown): ExamWithSelection[] {
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((e: any) => e && typeof e === 'object')
-    .map((e: any) => {
-      let cat = e.category || e.type;
-      if (!Object.values(CourseCategory).includes(cat)) cat = CourseCategory.UNKNOWN;
-      let reminders = e.reminders;
-      if (!Array.isArray(reminders)) {
-        reminders = typeof e.reminderMinutes === 'number' && e.reminderMinutes > 0 ? [e.reminderMinutes] : DEFAULT_REMINDERS;
-      }
-      return {
-        id: String(e.id || `restored-${Math.random()}`),
-        name: String(e.name || ''),
-        code: e.code ? String(e.code) : undefined,
-        semester: String(e.semester || ''),
-        room: String(e.room || ''),
-        date: String(e.date || ''),
-        time: String(e.time || ''),
-        duration: Number(e.duration) || 120,
-        category: cat,
-        format: e.format ? String(e.format) : undefined,
-        selected: e.selected !== false,
-        reminders,
-      };
-    });
-}
+const restoreExams = (raw: unknown) => restoreSaved(raw, DEFAULT_REMINDERS);
 
 const stripSelection = (list: ExamWithSelection[]): Exam[] =>
   list.map(({ selected, reminders, ...e }) => e);
@@ -169,10 +143,8 @@ function AppContent() {
   const categoryChips = Object.values(CourseCategory).filter(c => c !== CourseCategory.UNKNOWN || hasUnknownCategory);
 
   const filteredExams = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
     const filtered = exams.filter(exam => {
-      const haystack = [exam.name, exam.code, exam.room, exam.semester, exam.format].join(' ').toLowerCase();
-      return (!q || haystack.includes(q))
+      return matchesSearch(exam, searchQuery)
         && (activeFilters.length === 0 || activeFilters.includes(exam.category))
         && (!semesterFilter || exam.semester === semesterFilter)
         && (!showSelectedOnly || exam.selected);
