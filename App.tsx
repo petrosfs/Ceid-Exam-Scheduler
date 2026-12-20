@@ -11,6 +11,7 @@ import { restoreExams as restoreSaved, restoreAnnouncements } from './utils/rest
 import { AnnouncementsPanel } from './components/AnnouncementsPanel';
 import { emptyAnnouncements, type Announcements } from './utils/announcements';
 import { ProgressImportModal } from './components/ProgressImportModal';
+import { ProgressGuideModal } from './components/ProgressGuideModal';
 import { parseProgressExport, pendingCourses, matchCourses, type ProgressCourse } from './utils/progressImport';
 import { parseLatestJson, shouldOfferUpdate, sha256Hex, type LatestSchedule } from './utils/latestSchedule';
 import { load, save, remove, KEYS } from './utils/storage';
@@ -99,6 +100,7 @@ function AppContent() {
   const [latest, setLatest] = useState<LatestSchedule | null>(null);
   const pendingMeta = useRef<{ announcements: Announcements; sha: string | null } | null>(null);
   const [progressError, setProgressError] = useState<string | null>(null);
+  const [showProgressGuide, setShowProgressGuide] = useState(false);
   const [progressImport, setProgressImport] = useState<{ courses: ProgressCourse[]; matched: Map<string, string[]>; unmatched: ProgressCourse[] } | null>(null);
   const [loadedSha, setLoadedSha] = useState<string | null>(() => load<string>(KEYS.lastScheduleSha));
 
@@ -281,6 +283,7 @@ function AppContent() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    setShowProgressGuide(false);
     try {
       const all = parseProgressExport(await file.arrayBuffer());
       if (!all.length) {
@@ -554,10 +557,9 @@ function AppContent() {
                 {filteredExams.every(e => e.selected) && filteredExams.length > 0 ? t.deselectAll : t.selectAll}
               </button>
               <span className="text-slate-300 dark:text-slate-600">|</span>
-              <label className="relative font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 cursor-pointer" title={t.progressHint}>
+              <button onClick={() => setShowProgressGuide(true)} className="font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800">
                 {t.progressButton}
-                <input type="file" accept=".xls,.tsv,.txt,text/plain,text/tab-separated-values,application/vnd.ms-excel" onChange={handleProgressFile} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
-              </label>
+              </button>
               <span className="text-slate-300 dark:text-slate-600">|</span>
               <span>{filteredExams.length} {t.examsShown}</span>
               <span className="text-slate-300 dark:text-slate-600">|</span>
@@ -705,6 +707,9 @@ function AppContent() {
             </div>
           )}
 
+          {showProgressGuide && (
+            <ProgressGuideModal language={language} onFile={handleProgressFile} onClose={() => setShowProgressGuide(false)} />
+          )}
           {progressImport && (
             <ProgressImportModal
               language={language}
