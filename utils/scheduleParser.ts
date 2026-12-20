@@ -216,7 +216,9 @@ function parsePage(page: PageData, pageNo: number, years: YearInfo, vocab: Set<s
       // Rooms are short capital codes ("Ε1", "Δ1,Δ2", "ΑΦΕ,Γ") at the bottom of the cell; in short cells the end of
       // a long course name can reach that area too, so only room-like text there counts as the room.
       const bottomLines = cell.filter(t => t.y < roomZone);
-      const isRoomText = (t: TextItem) => ROOM_TEXT.test(t.str) || ROOM_WORDS.test(t.str) || /^(προφορικ\S*|[ήη])$/iu.test(t.str);
+      const oralWord = bottomLines.some(t => /^προφορικ/iu.test(t.str));
+      const isRoomText = (t: TextItem) => ROOM_TEXT.test(t.str) || ROOM_WORDS.test(t.str)
+        || /^προφορικ\S*$/iu.test(t.str) || (oralWord && /^[ήη]$/u.test(t.str));
       const roomLines = bottomLines.filter(isRoomText);
       const nameLines = cell.filter(t => t.y >= roomZone || !isRoomText(t));
 

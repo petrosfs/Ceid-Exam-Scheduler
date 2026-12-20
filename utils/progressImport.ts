@@ -61,6 +61,8 @@ const examCodes = (e: Exam) => new Set([...codeTokens(e), ...(e.name.match(CODE_
  */
 function titleMatches(title: string, exam: Exam): boolean {
   const words = fold(title).split(/[^\p{L}/]+/u).filter(w => w.replace('/', '').length >= 3 && !STOP.has(w));
+  // A one-word title ("ΡΟΜΠΟΤΙΚΗ") only matches an exam with exactly that name.
+  if (words.length === 1) return [exam.name, ...(exam.aliases ?? [])].some(n => fold(n).trim() === words[0]);
   if (words.length < 2) return false;
   const examWords = [exam.name, ...(exam.aliases ?? [])].flatMap(n => fold(n).split(/[^\p{L}]+/u)).filter(Boolean);
   return words.every(w => {

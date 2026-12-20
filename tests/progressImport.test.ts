@@ -55,3 +55,15 @@ describe('matchCourses', () => {
     expect(result.unmatched.map(c => c.code)).toEqual(['ΝΕ594']);
   });
 });
+
+describe('matchCourses with one-word titles', () => {
+  const robotics = { id: 'r', name: 'Ρομποτική', semester: '', room: 'ΑΠ1', date: '2025-09-10', time: '08:00', duration: 180, category: 'Επιλογής' as any, fromAnnouncement: true };
+  it('matches a one-word Progress title to an exam with exactly that name', () => {
+    const r = matchCourses([{ code: 'ΝΣΜ04', title: 'ΡΟΜΠΟΤΙΚΗ', year: '2025-26', period: 'Εαρινό Εξάμηνο', passed: false }], [robotics]);
+    expect(r.matched.get('ΝΣΜ04')).toEqual(['r']);
+  });
+  it('does not match a one-word title to a longer name', () => {
+    const r = matchCourses([{ code: 'X1', title: 'ΣΥΣΤΗΜΑΤΑ', year: '2025-26', period: '', passed: false }], [{ ...robotics, name: 'Λειτουργικά Συστήματα' }]);
+    expect(r.unmatched).toHaveLength(1);
+  });
+});

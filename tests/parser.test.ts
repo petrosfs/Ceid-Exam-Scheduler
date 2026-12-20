@@ -87,4 +87,13 @@ describe('details checked by hand against the PDFs', () => {
     expect(run('sep2022').exams.filter(e => e.name.startsWith('Θεωρία Σημάτων'))[0].room).toBe('Αίθουσα Συνελεύσεων');
     expect(run('sep2022').exams.filter(e => e.room === 'TBA').length).toBeLessThanOrEqual(1);
   });
+
+  it('does not take a lone "η" in the room area for a room unless it ends "Προφορική"', async () => {
+    const { parseSchedule } = await import('../utils/scheduleParser');
+    const pages = load('feb2027').pages.map(p => ({ ...p, items: p.items.map(t => (t.str === 'ή' ? { ...t, str: 'η' } : t)) }));
+    const e = parseSchedule(pages).exams.find(x => x.code?.includes('ΝΕ5577'))!;
+    expect(e.room).toBe('TBA');
+    const noOral = load('feb2027').pages.map(p => ({ ...p, items: p.items.filter(t => t.str !== 'Προφορικ') }));
+    expect(parseSchedule(noOral).exams.find(x => x.code?.includes('ΝΕ5577'))!.room).not.toMatch(/^[ηή]$/u);
+  });
 });
