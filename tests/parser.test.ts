@@ -17,7 +17,7 @@ const run = (name: string) => {
 };
 const find = (name: string, code: string) => run(name).exams.filter(e => e.code?.includes(code));
 
-describe.each(['feb2025', 'jun2025', 'sep2025', 'feb2026', 'jun2026', 'feb2027'])('%s schedule', name => {
+describe.each(['sep2022', 'feb2025', 'jun2025', 'sep2025', 'feb2026', 'jun2026', 'feb2027'])('%s schedule', name => {
   it('matches the reviewed output', () => {
     expect(run(name)).toEqual(load(name).expected);
   });
@@ -34,6 +34,7 @@ describe('details checked by hand against the PDFs', () => {
     expect(run('jun2026').exams).toHaveLength(60);
     expect(run('jun2026').unnamed).toHaveLength(2);
     expect(run('feb2027').exams).toHaveLength(89);
+    expect(run('sep2022').exams).toHaveLength(79);
   });
 
   it('takes the year from the announcements page (January exams of a schedule created in December)', () => {
@@ -75,5 +76,15 @@ describe('details checked by hand against the PDFs', () => {
     const e = find('feb2027', 'ΝΕ5577')[0];
     expect(e.format).toBe('Προφορική');
     expect(e.room).not.toMatch(/προφορ/iu);
+  });
+
+  it('keeps the end of a long course name out of the room in short cells', () => {
+    expect(find('jun2026', 'ΝΕ5407')[0]).toMatchObject({ name: 'Λογισμικό & Προγραμματισμός Συστημάτων Υψηλής Επίδοσης', room: 'Ε1' });
+    expect(find('jun2026', 'ΝΕ5237')[0]).toMatchObject({ name: 'Στατιστικές Μέθοδοι Μηχανικής Μάθησης', room: 'Δ1' });
+  });
+
+  it('reads rooms written in full words (2022 format)', () => {
+    expect(run('sep2022').exams.filter(e => e.name.startsWith('Θεωρία Σημάτων'))[0].room).toBe('Αίθουσα Συνελεύσεων');
+    expect(run('sep2022').exams.filter(e => e.room === 'TBA').length).toBeLessThanOrEqual(1);
   });
 });

@@ -69,6 +69,10 @@ function joinLines(lines: { str: string; w: number }[], cellWidth: number, vocab
 }
 
 const CODE_TOKEN = /^\(?[A-ZΑ-Ω]*\d+[A-ZΑ-Ω0-9]*\)?$/u;
+// One or more room codes: capitals and digits, comma-separated ("ΑΦΕ,Γ,Β", "Δ1", "ΠΑΜ17", "TBA").
+const ROOM_TEXT = /^[A-ZΑ-Ω][A-ZΑ-Ω0-9]{0,6}(\s*,\s*[A-ZΑ-Ω][A-ZΑ-Ω0-9]{0,6})*,?$/u;
+// Rooms written in full words in older PDFs ("Αίθουσα Συνελεύσεων", "Υπολογιστικό Κέντρο").
+const ROOM_WORDS = /^(Αίθουσα|Συνελεύσεων|Υπολογιστικό|Κέντρο|Αμφιθέατρο)(\s+(Αίθουσα|Συνελεύσεων|Υπολογιστικό|Κέντρο|Αμφιθέατρο|[A-ZΑ-Ω0-9]{1,6}))*$/u;
 
 /** "24Y351 - NY451 Τεχνητή Νοημοσύνη" -> code "24Y351 - NY451", name "Τεχνητή Νοημοσύνη" */
 function splitCode(text: string): { code: string; name: string } {
@@ -209,15 +213,20 @@ function parsePage(page: PageData, pageNo: number, years: YearInfo, vocab: Set<s
       const startRow = rowIndexAt(top - rowH / 2);
       const rows = Math.max(1, Math.round((top - bottom) / rowH));
       const roomZone = bottom + rowH * 0.6;
-      const roomLines = cell.filter(t => t.y < roomZone);
-      const nameLines = cell.filter(t => t.y >= roomZone);
+      // Rooms are short capital codes ("Ε1", "Δ1,Δ2", "ΑΦΕ,Γ") at the bottom of the cell; in short cells the end of
+      // a long course name can reach that area too, so only room-like text there counts as the room.
+      const bottomLines = cell.filter(t => t.y < roomZone);
+      const isRoomText = (t: TextItem) => ROOM_TEXT.test(t.str) || ROOM_WORDS.test(t.str) || /^(προφορικ\S*|[ήη])$/iu.test(t.str);
+      const roomLines = bottomLines.filter(isRoomText);
+      const nameLines = cell.filter(t => t.y >= roomZone || !isRoomText(t));
 
       const text = joinLines(nameLines.map(t => ({ str: t.str, w: t.w })), right - left, vocab);
       const { code, name } = splitCode(text);
       // "Προφορική" is sometimes written where the room goes, split into pieces ("Προφορικ" + "ή").
       const oralInRoom = /προφορικ/iu.test(roomLines.map(t => t.str).join(''));
       const roomParts = oralInRoom ? roomLines.filter(t => !/^(προφορικ\S*|[ήη])$/iu.test(t.str)) : roomLines;
-      const room = roomParts.map(t => t.str).join(',').replace(/,{2,}/g, ',').replace(/^,|,$/g, '');
+      const room = roomParts.map(t => t.str).join(',').replace(/,{2,}/g, ',').replace(/^,|,$/g, '')
+        .replace(/(Αίθουσα|Υπολογιστικό|Αμφιθέατρο),/gu, '$1 ');
       const format = oralInRoom || /προφορικ/iu.test(name) ? 'Προφορική' : undefined;
 
       // Notes such as "(η εξέταση ξεκινά στις 8:00)" override the grid's start time.
