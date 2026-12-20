@@ -42,3 +42,16 @@ describe('restoreExams', () => {
     expect(e.aliases).toEqual(['ok']);
   });
 });
+
+import { matchesSemester } from '../utils/schedule';
+
+describe('matchesSemester', () => {
+  it('keeps exams from the announcements, which have no semester, under any semester filter', () => {
+    expect(matchesSemester({ ...exam, semester: '', fromAnnouncement: true }, '5ο Εξάμηνο (Νέο ΠΠΣ)')).toBe(true);
+  });
+  it('filters ordinary exams by their semester page', () => {
+    expect(matchesSemester(exam, 'Επιλογής Χειμερινό')).toBe(true);
+    expect(matchesSemester(exam, '5ο Εξάμηνο (Νέο ΠΠΣ)')).toBe(false);
+    expect(matchesSemester(exam, '')).toBe(true);
+  });
+});

@@ -175,3 +175,7 @@ export interface RoomPart { code: string; title?: string }
 export function roomParts(room: string, rooms: Record<string, string>): RoomPart[] {
   return room.split(',').map(s => s.trim()).filter(Boolean).map(code => (rooms[code] ? { code, title: rooms[code] } : { code }));
 }
+
+/** Semester filter; exams from the announcements have no semester page, so they stay visible under any filter. */
+export const matchesSemester = (exam: Exam, semester: string): boolean =>
+  !semester || exam.semester === semester || (!!exam.fromAnnouncement && !exam.semester);

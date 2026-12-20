@@ -6,7 +6,7 @@ import { CalendarView } from './components/CalendarView';
 import { PrintView } from './components/PrintView';
 import { GoogleImportGuide } from './components/GoogleImportGuide';
 import { translations, toGreekUpperCase, formatDate, fill } from './utils/i18n';
-import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, ExamChange, matchesSearch } from './utils/schedule';
+import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, ExamChange, matchesSearch, matchesSemester } from './utils/schedule';
 import { restoreExams as restoreSaved, restoreAnnouncements } from './utils/restore';
 import { AnnouncementsPanel } from './components/AnnouncementsPanel';
 import { emptyAnnouncements, type Announcements } from './utils/announcements';
@@ -163,7 +163,7 @@ function AppContent() {
     const filtered = exams.filter(exam => {
       return matchesSearch(exam, searchQuery)
         && (activeFilters.length === 0 || activeFilters.includes(exam.category))
-        && (!semesterFilter || exam.semester === semesterFilter)
+        && matchesSemester(exam, semesterFilter)
         && (!showSelectedOnly || exam.selected);
     });
     return filtered.sort((a, b) => {
