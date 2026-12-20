@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickLatestSchedule, scheduleFileName, isNewerPeriod, parseLatestJson, shouldOfferUpdate, type WpPost, type LatestSchedule } from '../utils/latestSchedule';
+import { scheduleCandidates, isTimetable, pickLatestSchedule, scheduleFileName, isNewerPeriod, parseLatestJson, shouldOfferUpdate, type WpPost, type LatestSchedule } from '../utils/latestSchedule';
 
 const post = (date: string, title: string, content: string): WpPost => ({
   date, link: `https://www.ceid.upatras.gr/${date}/`, title: { rendered: title }, content: { rendered: content },
@@ -82,5 +82,36 @@ describe('shouldOfferUpdate', () => {
   it('offers nothing without saved exams or a manifest', () => {
     expect(shouldOfferUpdate(latest, 'old', [])).toBe(false);
     expect(shouldOfferUpdate(null, 'old', ['2027-01-20'])).toBe(false);
+  });
+});
+
+describe('scheduleCandidates', () => {
+  const more: WpPost[] = [
+    ...posts,
+    post('2027-01-05T10:00:00', 'Πρόγραμμα εξετάσεων κατατακτηρίων 2027', '<a href="https://www.ceid.upatras.gr/assets/2027/01/katataktiries.pdf">pdf</a>'),
+    post('2027-01-04T10:00:00', 'Πρόγραμμα εξετάσεων ΔΠΜΣ', '<a href="https://www.ceid.upatras.gr/assets/2027/01/dpms.pdf">pdf</a>'),
+    post('2027-01-03T10:00:00', 'Πρόγραμμα εξετάσεων Ιανουαρίου 2027 – νέα έκδοση',
+      '<a href="https://www.ceid.upatras.gr/assets/2027/01/Exams_Winter_27.pdf">αρχική</a> <a href="https://www.ceid.upatras.gr/assets/2027/01/Exams_Winter_27_v2.pdf">νέα έκδοση</a>'),
+  ];
+  it('lists every undergraduate exam-schedule post, newest first, skipping transfer and postgraduate exams', () => {
+    expect(scheduleCandidates(more).map(c => c.title)).toEqual([
+      'Πρόγραμμα εξετάσεων Ιανουαρίου 2027 – νέα έκδοση',
+      'Πρόγραμμα εξετάσεων Ιανουαρίου 2027',
+      'Πρόγραμμα Επαναληπτικής Εξεταστικής Σεπτεμβρίου 2026',
+    ]);
+  });
+  it('tries the last PDF link of a post first (a new version is added below the old one)', () => {
+    expect(scheduleCandidates(more)[0].pdfUrls).toEqual([
+      'https://www.ceid.upatras.gr/assets/2027/01/Exams_Winter_27_v2.pdf',
+      'https://www.ceid.upatras.gr/assets/2027/01/Exams_Winter_27.pdf',
+    ]);
+  });
+});
+
+describe('isTimetable', () => {
+  const e = (fromAnnouncement = false) => ({ fromAnnouncement });
+  it('needs at least 20 exams from the timetable itself', () => {
+    expect(isTimetable(Array.from({ length: 20 }, () => e()))).toBe(true);
+    expect(isTimetable([...Array.from({ length: 19 }, () => e()), e(true), e(true)])).toBe(false);
   });
 });

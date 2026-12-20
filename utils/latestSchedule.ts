@@ -18,7 +18,11 @@ export interface LatestSchedule {
 }
 
 const TITLE = /πρόγραμμα\s+(?:εξετάσ|εξεταστικ|επαναληπτικ)/iu;
-const PDF = /href="(https:\/\/(?:www\.)?ceid\.upatras\.gr\/(?:assets|wp-content\/uploads)\/[^"]+?\.pdf)"/iu;
+// Exam schedules that are not the undergraduate exam period.
+const NOT_UNDERGRAD = /κατατακτ|μεταπτυχ|Δ?ΠΜΣ|διδακτορ/iu;
+const PDFS = /href="(https:\/\/(?:www\.)?ceid\.upatras\.gr\/(?:assets|wp-content\/uploads)\/[^"]+?\.pdf)"/giu;
+
+export interface ScheduleCandidate { title: string; postDate: string; postUrl: string; pdfUrls: string[] }
 
 export function decodeEntities(s: string): string {
   return s
@@ -28,16 +32,35 @@ export function decodeEntities(s: string): string {
     .replace(/&amp;/g, '&');
 }
 
-/** The newest post whose title is an exam schedule and that links a PDF on the department site. */
-export function pickLatestSchedule(posts: WpPost[]): Pick<LatestSchedule, 'title' | 'postDate' | 'postUrl' | 'pdfUrl'> | null {
-  const candidates = posts
-    .map(p => ({ p, title: decodeEntities(p.title.rendered).replace(/\s+/g, ' ').trim(), pdf: p.content.rendered.match(PDF)?.[1] }))
-    .filter(c => TITLE.test(c.title) && c.pdf)
-    .sort((a, b) => b.p.date.localeCompare(a.p.date));
-  const best = candidates[0];
-  if (!best) return null;
-  return { title: best.title, postDate: best.p.date.slice(0, 10), postUrl: best.p.link, pdfUrl: decodeEntities(best.pdf!) };
+/**
+ * Undergraduate exam-schedule posts that link PDFs on the department site, newest first. A post's links are listed
+ * last first, since a corrected version is usually added below the original.
+ */
+export function scheduleCandidates(posts: WpPost[]): ScheduleCandidate[] {
+  const seen = new Set<string>();
+  return posts
+    .filter(p => !seen.has(p.link) && seen.add(p.link))
+    .map(p => ({
+      title: decodeEntities(p.title.rendered).replace(/\s+/g, ' ').trim(),
+      postDate: p.date.slice(0, 10),
+      postUrl: p.link,
+      date: p.date,
+      pdfUrls: [...new Set([...p.content.rendered.matchAll(PDFS)].map(m => decodeEntities(m[1])))].reverse(),
+    }))
+    .filter(c => TITLE.test(c.title) && !NOT_UNDERGRAD.test(c.title) && c.pdfUrls.length)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map(({ date: _date, ...c }) => c);
 }
+
+/** The newest candidate with its preferred PDF. */
+export function pickLatestSchedule(posts: WpPost[]): Pick<LatestSchedule, 'title' | 'postDate' | 'postUrl' | 'pdfUrl'> | null {
+  const c = scheduleCandidates(posts)[0];
+  return c ? { title: c.title, postDate: c.postDate, postUrl: c.postUrl, pdfUrl: c.pdfUrls[0] } : null;
+}
+
+/** A real exam timetable has many exams in the grid itself (not only from its announcements). */
+export const isTimetable = (exams: { fromAnnouncement?: boolean }[]): boolean =>
+  exams.filter(e => !e.fromAnnouncement).length >= 20;
 
 /** A safe file name for the local copy ("Exams_Winter_27.pdf"); names with other characters become "schedule.pdf". */
 export function scheduleFileName(pdfUrl: string): string {
