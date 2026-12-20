@@ -218,8 +218,11 @@ function parsePage(page: PageData, pageNo: number, years: YearInfo, vocab: Set<s
 
       const text = joinLines(nameLines.map(t => ({ str: t.str, w: t.w })), right - left, vocab);
       const { code, name } = splitCode(text);
-      const room = roomLines.map(t => t.str).join(',').replace(/,{2,}/g, ',').replace(/^,|,$/g, '');
-      const format = /προφορικ/iu.test(name) ? 'Προφορική' : undefined;
+      // "Προφορική" is sometimes written where the room goes, split into pieces ("Προφορικ" + "ή").
+      const oralInRoom = /προφορικ/iu.test(roomLines.map(t => t.str).join(''));
+      const roomParts = oralInRoom ? roomLines.filter(t => !/^(προφορικ\S*|[ήη])$/iu.test(t.str)) : roomLines;
+      const room = roomParts.map(t => t.str).join(',').replace(/,{2,}/g, ',').replace(/^,|,$/g, '');
+      const format = oralInRoom || /προφορικ/iu.test(name) ? 'Προφορική' : undefined;
 
       // Notes such as "(η εξέταση ξεκινά στις 8:00)" override the grid's start time.
       let startMin = hourOfRow[startRow] * 60;

@@ -69,4 +69,10 @@ describe('details checked by hand against the PDFs', () => {
   it('keeps an exam that appears on two curriculum pages only once', () => {
     expect(find('feb2025', '22Y101')).toHaveLength(1);
   });
+
+  it('reads "Προφορική" written in the room area as the exam format, not as a room', () => {
+    const e = find('feb2027', 'ΝΕ5577')[0];
+    expect(e.format).toBe('Προφορική');
+    expect(e.room).not.toMatch(/προφορ/iu);
+  });
 });
