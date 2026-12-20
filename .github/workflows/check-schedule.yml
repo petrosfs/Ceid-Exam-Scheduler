@@ -20,6 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Keep the write token out of git config while dependencies install and the PDF is parsed.
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -41,6 +44,6 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A public/schedules
           git commit -m "Update exam schedule: ${TITLE:-new version}"
-          git push
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
           # Pushes made with GITHUB_TOKEN do not start other workflows, so start the deploy explicitly.
           gh workflow run deploy.yml --ref "${GITHUB_REF_NAME}"
