@@ -10,6 +10,8 @@ import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, E
 import { restoreExams as restoreSaved, restoreAnnouncements } from './utils/restore';
 import { AnnouncementsPanel } from './components/AnnouncementsPanel';
 import { emptyAnnouncements, type Announcements } from './utils/announcements';
+import { ProgressImportModal } from './components/ProgressImportModal';
+import { parseProgressExport, pendingCourses, matchCourses, type ProgressCourse } from './utils/progressImport';
 import { parseLatestJson, shouldOfferUpdate, sha256Hex, type LatestSchedule } from './utils/latestSchedule';
 import { load, save, remove, KEYS } from './utils/storage';
 
@@ -95,6 +97,7 @@ function AppContent() {
   const [changes, setChanges] = useState<ExamChange[] | null>(null);
   const [announcements, setAnnouncements] = useState<Announcements>(() => restoreAnnouncements(load(KEYS.announcements)));
   const [latest, setLatest] = useState<LatestSchedule | null>(null);
+  const [progressImport, setProgressImport] = useState<{ courses: ProgressCourse[]; matched: Map<string, string[]>; unmatched: ProgressCourse[] } | null>(null);
   const [loadedSha, setLoadedSha] = useState<string | null>(() => load<string>(KEYS.lastScheduleSha));
 
   // The newest schedule published on ceid.upatras.gr (copied daily to schedules/ by a GitHub Action). Optional.
@@ -263,6 +266,23 @@ function AppContent() {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (file) importPdfData(() => file.arrayBuffer());
+  };
+
+  // Progress → Ακαδημαϊκό Έργο → Export: read locally, select the student's pending courses.
+  const handleProgressFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    const courses = pendingCourses(parseProgressExport(await file.arrayBuffer()));
+    const { matched, unmatched } = matchCourses(courses, exams);
+    setProgressImport({ courses, matched, unmatched });
+  };
+
+  const applyProgressImport = () => {
+    if (!progressImport) return;
+    const ids = new Set([...progressImport.matched.values()].flat());
+    setExams(prev => prev.map(e => ({ ...e, selected: ids.has(e.id) })));
+    setProgressImport(null);
   };
 
   const loadLatest = () => {
@@ -507,6 +527,11 @@ function AppContent() {
                 {filteredExams.every(e => e.selected) && filteredExams.length > 0 ? t.deselectAll : t.selectAll}
               </button>
               <span className="text-slate-300 dark:text-slate-600">|</span>
+              <label className="relative font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 cursor-pointer" title={t.progressHint}>
+                {t.progressButton}
+                <input type="file" accept=".xls,.tsv,.txt,text/plain,text/tab-separated-values,application/vnd.ms-excel" onChange={handleProgressFile} className="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+              </label>
+              <span className="text-slate-300 dark:text-slate-600">|</span>
               <span>{filteredExams.length} {t.examsShown}</span>
               <span className="text-slate-300 dark:text-slate-600">|</span>
               <div className="inline-flex rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
@@ -653,6 +678,17 @@ function AppContent() {
             </div>
           )}
 
+          {progressImport && (
+            <ProgressImportModal
+              language={language}
+              courses={progressImport.courses}
+              matched={progressImport.matched}
+              unmatched={progressImport.unmatched}
+              examById={id => exams.find(e => e.id === id)}
+              onApply={applyProgressImport}
+              onCancel={() => setProgressImport(null)}
+            />
+          )}
           {status === 'confirming' && showUnnamedModal && (
             <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
               <div className="bg-white dark:bg-slate-800 rounded-2xl shadow-2xl max-w-md w-full p-6 border border-slate-200 dark:border-slate-700 text-center">
