@@ -17,7 +17,10 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const req = event.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+  // The published schedule (schedules/latest.json and its PDF) changes over time: always from the network.
+  if (url.pathname.includes('/schedules/')) return;
 
   // Pages: try the network first so updates show up, fall back to the cached app when offline.
   if (req.mode === 'navigate') {

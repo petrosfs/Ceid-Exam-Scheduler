@@ -1,0 +1,46 @@
+name: Check for a new exam schedule
+
+# Once a day, looks for a new or updated exam schedule on ceid.upatras.gr and, if there is one,
+# copies it to public/schedules/ and redeploys the site.
+on:
+  schedule:
+    - cron: '17 5 * * *'   # 05:17 UTC (07:17/08:17 in Greece)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: check-schedule
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: fetch
+        run: npm run fetch-latest
+      - name: Commit and redeploy if the schedule changed
+        if: ${{ hashFiles('public/schedules/latest.json') != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ steps.fetch.outputs.title }}
+        run: |
+          if [ -z "$(git status --porcelain public/schedules)" ]; then
+            echo "No change."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A public/schedules
+          git commit -m "Update exam schedule: ${TITLE:-new version}"
+          git push
+          # Pushes made with GITHUB_TOKEN do not start other workflows, so start the deploy explicitly.
+          gh workflow run deploy.yml --ref "${GITHUB_REF_NAME}"

@@ -10,6 +10,7 @@ import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, E
 import { restoreExams as restoreSaved, restoreAnnouncements } from './utils/restore';
 import { AnnouncementsPanel } from './components/AnnouncementsPanel';
 import { emptyAnnouncements, type Announcements } from './utils/announcements';
+import { parseLatestJson, shouldOfferUpdate, sha256Hex, type LatestSchedule } from './utils/latestSchedule';
 import { load, save, remove, KEYS } from './utils/storage';
 
 type SortField = 'date' | 'name' | 'semester';
@@ -93,6 +94,16 @@ function AppContent() {
   const [autoSelected, setAutoSelected] = useState(0);
   const [changes, setChanges] = useState<ExamChange[] | null>(null);
   const [announcements, setAnnouncements] = useState<Announcements>(() => restoreAnnouncements(load(KEYS.announcements)));
+  const [latest, setLatest] = useState<LatestSchedule | null>(null);
+  const [loadedSha, setLoadedSha] = useState<string | null>(() => load<string>(KEYS.lastScheduleSha));
+
+  // The newest schedule published on ceid.upatras.gr (copied daily to schedules/ by a GitHub Action). Optional.
+  useEffect(() => {
+    fetch(`${import.meta.env.BASE_URL}schedules/latest.json`, { cache: 'no-store' })
+      .then(r => (r.ok ? r.json() : null))
+      .then(j => setLatest(parseLatestJson(j)))
+      .catch(() => setLatest(null));
+  }, []);
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = load<string>(KEYS.theme);
     if (saved === 'dark' || saved === 'light') return saved;
@@ -214,24 +225,23 @@ function AppContent() {
     }
   };
 
-  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-
+  /** Reads a schedule PDF locally (nothing is uploaded) and starts the import. */
+  const importPdfData = async (getData: () => Promise<ArrayBuffer>, knownSha?: string) => {
     setStatus('parsing');
     setAnalysisProgress(0);
     setErrorMessage(null);
 
     try {
-      // The PDF is read locally in the browser; nothing is uploaded anywhere.
       // pdf.js is only downloaded at this point (dynamic import).
-      const [{ parseSchedulePdf }, data] = await Promise.all([import('./utils/importPdf'), file.arrayBuffer()]);
+      const [{ parseSchedulePdf }, data] = await Promise.all([import('./utils/importPdf'), getData()]);
+      const sha = knownSha ?? await sha256Hex(data);
       const result = await parseSchedulePdf(data, f => setAnalysisProgress(f * 100));
 
       if (result.exams.length === 0 && result.unnamed.length === 0) throw new Error(t.noExamsInFile);
       setAnnouncements(result.announcements);
       save(KEYS.announcements, result.announcements);
+      setLoadedSha(sha);
+      if (sha) save(KEYS.lastScheduleSha, sha); else remove(KEYS.lastScheduleSha);
 
       const named = toSelectable(result.exams);
       if (result.unnamed.length > 0) {
@@ -247,6 +257,21 @@ function AppContent() {
       setStatus('error');
       setErrorMessage(error?.message || 'Unknown error occurred');
     }
+  };
+
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file) importPdfData(() => file.arrayBuffer());
+  };
+
+  const loadLatest = () => {
+    if (!latest) return;
+    importPdfData(async () => {
+      const res = await fetch(`${import.meta.env.BASE_URL}schedules/${latest.file}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error(t.latestLoadFailed);
+      return res.arrayBuffer();
+    }, latest.sha256);
   };
 
   const handleUnnamedChoice = (include: boolean) => {
@@ -328,6 +353,21 @@ function AppContent() {
         <h2 className="text-2xl font-bold text-slate-800 dark:text-white mb-2">{t.uploadTitle}</h2>
         <p className="text-slate-500 dark:text-slate-400 mb-8 whitespace-pre-line">{t.uploadDesc}</p>
 
+        {latest && (
+          <div className="mb-6 p-4 rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-900/20 text-left">
+            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">{t.latestAvailable}</p>
+            <p className="font-semibold text-slate-800 dark:text-white mt-1">{latest.title}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              {fill(t.latestMeta, { date: formatDate(latest.postDate, t.locale), n: latest.examCount })} ·{' '}
+              <a href={latest.postUrl} target="_blank" rel="noreferrer" className="underline">{t.latestSource}</a>
+            </p>
+            <button onClick={loadLatest} className="mt-3 px-5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm">
+              {t.latestLoad}
+            </button>
+          </div>
+        )}
+        {latest && <p className="text-xs text-slate-400 dark:text-slate-500 mb-3">{t.latestOrUpload}</p>}
+
         <label className="relative inline-flex items-center justify-center px-8 py-4 font-semibold text-white transition-all duration-200 bg-indigo-600 rounded-full hover:bg-indigo-700 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer overflow-hidden dark:bg-indigo-500 dark:hover:bg-indigo-600">
           <span className="relative z-10 flex items-center gap-2">
             <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -366,10 +406,18 @@ function AppContent() {
   })[c.kind];
   const describe = (e?: Exam) => e ? `${formatDate(e.date, t.locale)} ${e.time} · ${e.room}` : '';
 
+  const offerUpdate = shouldOfferUpdate(latest, loadedSha, exams.map(e => e.date));
+
   const renderNotices = () => {
     const conflictCount = [...conflicts.keys()].length;
     return (
       <div className="space-y-3 mb-6">
+        {offerUpdate && latest && (
+          <div className="p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50 dark:bg-emerald-900/20 text-sm text-emerald-900 dark:text-emerald-100 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span>{fill(t.latestNewer, { title: latest.title })}</span>
+            <button onClick={loadLatest} className="font-semibold underline">{t.latestLoad}</button>
+          </div>
+        )}
         {conflictCount > 0 && (
           <div className="p-3 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-900/20 text-sm text-red-800 dark:text-red-200">
             {fill(t.conflictsBanner, { n: conflictCount })}

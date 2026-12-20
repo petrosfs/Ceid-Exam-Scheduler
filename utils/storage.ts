@@ -4,6 +4,7 @@ export const KEYS = {
   lastImport: 'ceid_scheduler_last_import',
   myCourses: 'ceid_scheduler_my_courses',
   announcements: 'ceid_scheduler_announcements',
+  lastScheduleSha: 'ceid_scheduler_last_schedule_sha',
   language: 'ceid_scheduler_language',
   theme: 'theme',
 } as const;
