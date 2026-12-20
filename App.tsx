@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useRef, useState, useMemo, useEffect } from 'react';
 import { downloadICS } from './utils/ics';
 import { Exam, ExamWithSelection, UploadStatus, CourseCategory, Language, Theme } from './types';
 import { ExamList } from './components/ExamList';
@@ -97,6 +97,7 @@ function AppContent() {
   const [changes, setChanges] = useState<ExamChange[] | null>(null);
   const [announcements, setAnnouncements] = useState<Announcements>(() => restoreAnnouncements(load(KEYS.announcements)));
   const [latest, setLatest] = useState<LatestSchedule | null>(null);
+  const pendingMeta = useRef<{ announcements: Announcements; sha: string | null } | null>(null);
   const [progressError, setProgressError] = useState<string | null>(null);
   const [progressImport, setProgressImport] = useState<{ courses: ProgressCourse[]; matched: Map<string, string[]>; unmatched: ProgressCourse[] } | null>(null);
   const [loadedSha, setLoadedSha] = useState<string | null>(() => load<string>(KEYS.lastScheduleSha));
@@ -201,6 +202,14 @@ function AppContent() {
 
   // Applies "my courses", compares with the previous PDF and shows the result.
   const commitImport = (list: ExamWithSelection[]) => {
+    if (pendingMeta.current) {
+      const { announcements: a, sha } = pendingMeta.current;
+      setAnnouncements(a);
+      save(KEYS.announcements, a);
+      setLoadedSha(sha);
+      if (sha) save(KEYS.lastScheduleSha, sha); else remove(KEYS.lastScheduleSha);
+      pendingMeta.current = null;
+    }
     const previous = load<{ exams: Exam[] }>(KEYS.lastImport);
     setChanges(previous?.exams?.length ? diffSchedules(previous.exams, stripSelection(list)) : null);
     save(KEYS.lastImport, { savedAt: new Date().toISOString(), exams: stripSelection(list) });
@@ -242,10 +251,8 @@ function AppContent() {
       const result = await parseSchedulePdf(data, f => setAnalysisProgress(f * 100));
 
       if (result.exams.length === 0 && result.unnamed.length === 0) throw new Error(t.noExamsInFile);
-      setAnnouncements(result.announcements);
-      save(KEYS.announcements, result.announcements);
-      setLoadedSha(sha);
-      if (sha) save(KEYS.lastScheduleSha, sha); else remove(KEYS.lastScheduleSha);
+      // Kept aside until the student confirms the import (commitImport).
+      pendingMeta.current = { announcements: result.announcements, sha };
 
       const named = toSelectable(result.exams);
       if (result.unnamed.length > 0) {
@@ -315,7 +322,10 @@ function AppContent() {
   const handleConfirmCount = (confirmed: boolean) => {
     setShowConfirmModal(false);
     if (confirmed) commitImport(pendingExams);
-    else setStatus('idle');
+    else {
+      pendingMeta.current = null;
+      setStatus('idle');
+    }
     setPendingExams([]);
   };
 
