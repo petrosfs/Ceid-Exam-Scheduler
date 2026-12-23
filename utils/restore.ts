@@ -1,9 +1,10 @@
 // Validates exams restored from localStorage (older versions stored slightly different shapes).
 import { CourseCategory, ExamWithSelection } from '../types';
+import { setSelection } from './schedule';
 
 export function restoreExams(raw: unknown, defaultReminders: number[]): ExamWithSelection[] {
   if (!Array.isArray(raw)) return [];
-  return raw
+  const exams: ExamWithSelection[] = raw
     .filter((e: any) => e && typeof e === 'object')
     .map((e: any) => {
       let cat = e.category || e.type;
@@ -28,9 +29,12 @@ export function restoreExams(raw: unknown, defaultReminders: number[]): ExamWith
         fromAnnouncement: e.fromAnnouncement === true ? true : undefined,
         unnamed: e.unnamed === true ? true : undefined,
         selected: e.selected !== false,
+        awaitingSlot: e.awaitingSlot === true ? true : undefined,
         reminders,
       };
     });
+  // Older versions could save several groups of one oral exam as selected.
+  return setSelection(exams, e => e.selected || !!e.awaitingSlot);
 }
 
 import type { Announcements } from './announcements';

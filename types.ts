@@ -18,13 +18,14 @@ export interface Exam {
   category: CourseCategory; // Was 'type'
   format?: string; // e.g., "Written", "Multiple Choice"
   aliases?: string[]; // other names of the course, e.g. the full title from the announcements page
-  fromAnnouncement?: boolean;
-  unnamed?: boolean; // a cell with a room and time but no course name in the PDF // taken from the announcements page, not the grid: the student should verify it
+  fromAnnouncement?: boolean; // taken from the announcements page, not the grid: the student should verify it
+  unnamed?: boolean; // a cell with a room and time but no course name in the PDF
   rawDate?: string;
 }
 
 export interface ExamWithSelection extends Exam {
   selected: boolean;
+  awaitingSlot?: boolean; // an oral exam the student sits, with no group chosen yet (set on every session of the course)
   reminders: number[]; // Array of reminder minutes
 }
 

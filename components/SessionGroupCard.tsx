@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { ExamGroup } from '../utils/schedule';
+import { ExamGroup, isCourseOn } from '../utils/schedule';
 import { getGoogleCalendarLink } from '../utils/ics';
 import { translations, toGreekUpperCase, formatDate, fill } from '../utils/i18n';
 import { Language } from '../types';
@@ -7,6 +7,7 @@ import { RoomText } from './RoomText';
 
 interface Props {
   group: ExamGroup;
+  pickOne: boolean; // an oral exam: only one session can be selected
   language: Language;
   conflicts: Map<string, string[]>;
   changedIds: Set<string>;
@@ -21,20 +22,23 @@ interface Props {
   reminderOptions: { value: number; label: string }[];
 }
 
-/** One card for a course with several exam sessions (e.g. oral exams over several days): pick the sessions that are yours. */
+/** One card for a course with several exam sessions: one choice for oral exams, any number for the rest. */
 export const SessionGroupCard: React.FC<Props> = ({
-  group, language, conflicts, changedIds, nameOf, rooms: roomNames, onToggleSelect, onSetSelected, onUpdateReminders, onUpdateDuration, gaps, reminderLabel, reminderOptions,
+  group, pickOne, language, conflicts, changedIds, nameOf, rooms: roomNames, onToggleSelect, onSetSelected, onUpdateReminders, onUpdateDuration, gaps, reminderLabel, reminderOptions,
 }) => {
   const t = translations[language];
   const { sessions } = group;
   const first = sessions[0];
   const selectedCount = sessions.filter(s => s.selected).length;
+  const awaiting = pickOne && sessions.some(s => s.awaitingSlot);
+  const allOn = pickOne ? isCourseOn(sessions) : selectedCount === sessions.length;
+  const partly = pickOne ? awaiting : selectedCount > 0 && selectedCount < sessions.length;
   const anyConflict = sessions.some(s => s.selected && conflicts.has(s.id));
   const rooms = [...new Set(sessions.map(s => s.room))];
   const allBox = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (allBox.current) allBox.current.indeterminate = selectedCount > 0 && selectedCount < sessions.length;
-  }, [selectedCount, sessions.length]);
+    if (allBox.current) allBox.current.indeterminate = partly;
+  }, [partly]);
 
   const ids = sessions.map(s => s.id);
   const reminders = first.reminders;
@@ -43,14 +47,15 @@ export const SessionGroupCard: React.FC<Props> = ({
   return (
     <div className={`relative p-5 rounded-xl border transition-all duration-200 flex flex-col h-full ${
       anyConflict ? 'border-red-500 bg-red-50/40 dark:bg-red-900/20 shadow-md'
+        : awaiting ? 'border-amber-400 dark:border-amber-600 bg-amber-50/40 dark:bg-amber-900/10 shadow-md'
         : selectedCount ? 'border-indigo-500 bg-indigo-50/30 dark:bg-indigo-900/20 shadow-md shadow-indigo-100 dark:shadow-none'
         : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'}`}>
       <div className="flex items-center gap-3 mb-3">
         <input
           ref={allBox}
           type="checkbox"
-          checked={selectedCount === sessions.length}
-          onChange={() => onSetSelected(ids, selectedCount !== sessions.length)}
+          checked={allOn && !partly}
+          onChange={() => onSetSelected(ids, !allOn)}
           aria-label={first.name}
           className="w-5 h-5 text-indigo-600 rounded-sm border-slate-300 dark:border-slate-600 cursor-pointer"
         />
@@ -78,15 +83,21 @@ export const SessionGroupCard: React.FC<Props> = ({
       {first.aliases?.map(alias => <p key={alias} className="text-xs text-slate-500 dark:text-slate-400 mb-1">{alias}</p>)}
       <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
         {t.room}: <span className="font-semibold text-slate-700 dark:text-slate-300">{rooms.map((r, i) => <React.Fragment key={r}>{i > 0 && ' / '}<RoomText room={r} rooms={roomNames} language={language} /></React.Fragment>)}</span>
-        {first.format ? ` · ${first.format}` : ''} · {t.semester}: {first.semester} · {t.sessionsHint}
+        {first.format ? ` · ${first.format}` : ''} · {t.semester}: {first.semester} · {pickOne ? t.oralHint : t.sessionsHint}
       </p>
+      {awaiting && <p className="text-xs font-semibold text-amber-800 dark:text-amber-300 mb-2">{t.oralAwaiting}</p>}
 
-      <ul className="space-y-1.5 grow">
+      <ul className="space-y-1.5 grow" role={pickOne ? 'radiogroup' : undefined} aria-label={pickOne ? first.name : undefined}>
         {sessions.map(s => {
           const overlaps = s.selected ? conflicts.get(s.id) : undefined;
           return (
             <li key={s.id} className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm rounded-lg px-2 py-1 ${overlaps ? 'bg-red-100/70 dark:bg-red-900/30' : ''}`}>
-              <input type="checkbox" checked={s.selected} onChange={() => onToggleSelect(s.id)} className="w-4 h-4 text-indigo-600 rounded-sm cursor-pointer" />
+              <input
+                type={pickOne ? 'radio' : 'checkbox'} name={pickOne ? group.key : undefined}
+                checked={s.selected} onChange={() => onToggleSelect(s.id)}
+                aria-label={`${formatDate(s.date, t.locale)} ${s.time}`}
+                className={`w-4 h-4 text-indigo-600 cursor-pointer ${pickOne ? '' : 'rounded-sm'}`}
+              />
               <span className="font-medium text-slate-900 dark:text-slate-200 capitalize">{formatDate(s.date, t.locale)}</span>
               <span className="text-slate-600 dark:text-slate-400">{s.time} ·</span>
               <input

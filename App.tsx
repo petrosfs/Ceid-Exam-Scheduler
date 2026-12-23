@@ -6,7 +6,7 @@ import { CalendarView } from './components/CalendarView';
 import { PrintView } from './components/PrintView';
 import { GoogleImportGuide } from './components/GoogleImportGuide';
 import { translations, toGreekUpperCase, formatDate, fill } from './utils/i18n';
-import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, ExamChange, matchesSearch, matchesSemester } from './utils/schedule';
+import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, ExamChange, matchesSearch, matchesSemester, chooseSession, groupSessions, isCourseOn, pickOneIds, setSelection } from './utils/schedule';
 import { restoreExams as restoreSaved, restoreAnnouncements } from './utils/restore';
 import { AnnouncementsPanel } from './components/AnnouncementsPanel';
 import { emptyAnnouncements, type Announcements } from './utils/announcements';
@@ -71,7 +71,7 @@ class ErrorBoundary extends React.Component<{ children?: React.ReactNode }, Erro
 const restoreExams = (raw: unknown) => restoreSaved(raw, DEFAULT_REMINDERS);
 
 const stripSelection = (list: ExamWithSelection[]): Exam[] =>
-  list.map(({ selected, reminders, ...e }) => e);
+  list.map(({ selected, awaitingSlot, reminders, ...e }) => e);
 
 function AppContent() {
   const [language, setLanguage] = useState<Language>(initialLanguage);
@@ -168,7 +168,7 @@ function AppContent() {
       return matchesSearch(exam, searchQuery)
         && (activeFilters.length === 0 || activeFilters.includes(exam.category))
         && matchesSemester(exam, semesterFilter)
-        && (!showSelectedOnly || exam.selected);
+        && (!showSelectedOnly || exam.selected || exam.awaitingSlot);
     });
     return filtered.sort((a, b) => {
       let c = 0;
@@ -181,6 +181,10 @@ function AppContent() {
 
   const selectedExams = useMemo(() => exams.filter(e => e.selected), [exams]);
   const selectedCount = selectedExams.length;
+  const oralIds = useMemo(() => pickOneIds(exams), [exams]);
+  const awaitingNames = useMemo(
+    () => groupSessions(exams.filter(e => e.awaitingSlot)).map(({ sessions: [e] }) => e.code ? `${e.name} (${e.code})` : e.name),
+    [exams]);
   const conflicts = useMemo(() => findConflicts(exams), [exams]);
   const gaps = useMemo(() => studyGaps(exams), [exams]);
   const nameById = useMemo(() => new Map(exams.map(e => [e.id, e.name])), [exams]);
@@ -219,7 +223,7 @@ function AppContent() {
     // Pre-select the courses chosen in earlier schedules; if none match (or all do), keep everything selected.
     const matches = myCourses.size ? list.filter(e => isMyCourse(e, myCourses)).length : 0;
     const useMine = matches > 0 && matches < list.length;
-    const finalList = useMine ? list.map(e => ({ ...e, selected: isMyCourse(e, myCourses) })) : list;
+    const finalList = setSelection(list, e => !useMine || isMyCourse(e, myCourses));
     setAutoSelected(useMine ? matches : 0);
     setExams(finalList);
     setSearchQuery('');
@@ -302,7 +306,7 @@ function AppContent() {
   const applyProgressImport = () => {
     if (!progressImport) return;
     const ids = new Set([...progressImport.matched.values()].flat());
-    setExams(prev => prev.map(e => ({ ...e, selected: ids.has(e.id) })));
+    setExams(prev => setSelection(prev, e => ids.has(e.id)));
     setProgressImport(null);
   };
 
@@ -348,10 +352,10 @@ function AppContent() {
 
   // ---------- edits ----------
 
-  const toggleSelect = (id: string) => setExams(prev => prev.map(e => e.id === id ? { ...e, selected: !e.selected } : e));
+  const toggleSelect = (id: string) => setExams(prev => chooseSession(prev, id));
   const setSelected = (ids: string[], selected: boolean) => {
     const set = new Set(ids);
-    setExams(prev => prev.map(e => set.has(e.id) ? { ...e, selected } : e));
+    setExams(prev => setSelection(prev, e => set.has(e.id) ? selected : e.selected || !!e.awaitingSlot));
   };
   const updateExamDuration = (id: string, duration: number) => setExams(prev => prev.map(e => e.id === id ? { ...e, duration } : e));
   const updateExamReminders = (id: string, reminders: number[]) => setExams(prev => prev.map(e => e.id === id ? { ...e, reminders } : e));
@@ -361,14 +365,15 @@ function AppContent() {
     setExams(prev => prev.map(e => ({ ...e, reminders: minutes === 0 ? [] : [minutes] })));
   };
 
+  // An oral exam counts as selected with one group chosen (or still to be chosen).
+  const allShownSelected = filteredExams.length > 0
+    && groupSessions(filteredExams).every(g => oralIds.has(g.sessions[0].id) ? isCourseOn(g.sessions) : g.sessions.every(e => e.selected));
   const toggleSelectAll = () => {
-    const allSelected = filteredExams.every(e => e.selected);
-    const ids = new Set(filteredExams.map(e => e.id));
-    setExams(prev => prev.map(e => ids.has(e.id) ? { ...e, selected: !allSelected } : e));
+    setSelected(filteredExams.map(e => e.id), !allShownSelected);
   };
 
   const selectEverything = () => {
-    setExams(prev => prev.map(e => ({ ...e, selected: true })));
+    setExams(prev => setSelection(prev, () => true));
     setAutoSelected(0);
   };
 
@@ -468,6 +473,11 @@ function AppContent() {
             <button onClick={loadLatest} className="font-semibold underline">{t.latestLoad}</button>
           </div>
         )}
+        {awaitingNames.length > 0 && (
+          <div className="p-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 text-sm text-amber-900 dark:text-amber-100">
+            {fill(t.oralAwaitingBanner, { names: awaitingNames.join(', ') })}
+          </div>
+        )}
         {conflictCount > 0 && (
           <div className="p-3 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-900/20 text-sm text-red-800 dark:text-red-200">
             {fill(t.conflictsBanner, { n: conflictCount })}
@@ -554,7 +564,7 @@ function AppContent() {
           <div className="flex flex-col md:flex-row md:items-center justify-between mt-4 text-sm text-slate-500 dark:text-slate-400 border-t border-slate-100 dark:border-slate-800 pt-3 gap-3">
             <div className="flex items-center gap-2 flex-wrap">
               <button onClick={toggleSelectAll} className="font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800">
-                {filteredExams.every(e => e.selected) && filteredExams.length > 0 ? t.deselectAll : t.selectAll}
+                {allShownSelected ? t.deselectAll : t.selectAll}
               </button>
               <span className="text-slate-300 dark:text-slate-600">|</span>
               <button onClick={() => setShowProgressGuide(true)} className="font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800">
@@ -619,6 +629,7 @@ function AppContent() {
             exams={filteredExams}
             onToggleSelect={toggleSelect}
             onSetSelected={setSelected}
+            oralIds={oralIds}
             onUpdateDuration={updateExamDuration}
             onUpdateReminders={updateExamReminders}
             language={language}

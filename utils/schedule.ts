@@ -82,7 +82,7 @@ export const isMyCourse = (exam: Pick<Exam, 'code' | 'name'>, myCourses: Set<str
 export function updateMyCourses(saved: Set<string>, exams: ExamWithSelection[]): Set<string> {
   const present = new Set(exams.flatMap(courseKeys));
   const next = new Set([...saved].filter(k => !present.has(k)));
-  for (const e of exams) if (e.selected) courseKeys(e).forEach(k => next.add(k));
+  for (const e of exams) if (e.selected || e.awaitingSlot) courseKeys(e).forEach(k => next.add(k));
   return next;
 }
 
@@ -165,6 +165,51 @@ export function groupSessions(exams: ExamWithSelection[]): ExamGroup[] {
   }
   for (const g of groups.values()) g.sessions.sort((a, b) => startMinutes(a) - startMinutes(b));
   return [...groups.values()];
+}
+
+// ---------- oral exams: one group per student ----------
+
+/**
+ * Oral exams are held in several groups and a student sits only one. The PDF rarely says "Προφορική", so three or more
+ * sessions of a course count too. Two sessions do not: they can be two parts of one exam (e.g. written and lab).
+ */
+const isPickOne = (sessions: Exam[]): boolean =>
+  sessions.length >= 3 || (sessions.length === 2 && sessions.every(e => /^προφορικ/iu.test(e.format ?? '')));
+
+/** Ids of the sessions that belong to a course where only one session can be selected. Pass the whole schedule. */
+export const pickOneIds = (exams: ExamWithSelection[]): Set<string> =>
+  new Set(groupSessions(exams).filter(g => isPickOne(g.sessions)).flatMap(g => g.sessions.map(e => e.id)));
+
+/** True when the student sits the course, even if no oral group is chosen yet. */
+export const isCourseOn = (sessions: ExamWithSelection[]): boolean => sessions.some(e => e.selected || e.awaitingSlot);
+
+/**
+ * Selects exactly the wanted exams of the whole schedule. For an oral exam the group already chosen is kept;
+ * with none chosen and several wanted, none is selected and the course is marked as awaiting a choice.
+ */
+export function setSelection(exams: ExamWithSelection[], wanted: (e: ExamWithSelection) => boolean): ExamWithSelection[] {
+  const next = new Map<string, Pick<ExamWithSelection, 'selected' | 'awaitingSlot'>>();
+  for (const { sessions } of groupSessions(exams)) {
+    const want = sessions.filter(wanted);
+    if (!isPickOne(sessions)) {
+      sessions.forEach(e => next.set(e.id, { selected: want.includes(e), awaitingSlot: undefined }));
+      continue;
+    }
+    const current = sessions.filter(e => e.selected);
+    const chosen = !want.length ? undefined : current.length === 1 ? current[0] : want.length === 1 ? want[0] : undefined;
+    const awaitingSlot = want.length > 0 && !chosen ? true : undefined;
+    sessions.forEach(e => next.set(e.id, { selected: e === chosen, awaitingSlot }));
+  }
+  return exams.map(e => ({ ...e, ...next.get(e.id)! }));
+}
+
+/** Ticks or unticks one exam; ticking a group of an oral exam unticks its other groups. */
+export function chooseSession(exams: ExamWithSelection[], id: string): ExamWithSelection[] {
+  const group = groupSessions(exams).find(g => g.sessions.some(e => e.id === id));
+  if (!group) return exams;
+  const pickOne = isPickOne(group.sessions);
+  const ids = new Set(pickOne ? group.sessions.map(e => e.id) : [id]);
+  return exams.map(e => ids.has(e.id) ? { ...e, selected: e.id === id && !e.selected, awaitingSlot: undefined } : e);
 }
 
 // ---------- rooms ----------
