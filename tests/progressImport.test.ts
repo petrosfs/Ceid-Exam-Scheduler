@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseProgressExport, pendingCourses, matchCourses } from '../utils/progressImport';
+import { parseProgressExport, pendingCourses, matchCourses, progressKeys } from '../utils/progressImport';
+import { isMyCourse } from '../utils/schedule';
 import { parseSchedule, type PageData } from '../utils/scheduleParser';
 
 // Synthetic file in the format of Progress → Ακαδημαϊκό Έργο → Export (tab-separated text, windows-1253).
@@ -66,4 +67,20 @@ describe('matchCourses with one-word titles', () => {
     const r = matchCourses([{ code: 'X1', title: 'ΣΥΣΤΗΜΑΤΑ', year: '2025-26', period: '', passed: false }], [{ ...robotics, name: 'Λειτουργικά Συστήματα' }]);
     expect(r.unmatched).toHaveLength(1);
   });
+});
+
+describe('progressKeys (the "From Progress" filter)', () => {
+  const e = (id: string, code: string, name: string) => ({ id, code, name, semester: '', room: 'ΑΠ1', date: '2027-01-20', time: '08:00', duration: 180, category: 'Επιλογής' as any });
+  it('finds the same courses in the current and in a newer schedule', () => {
+    const exams = [e('1', '22Y102', 'Γραμμική Άλγεβρα'), e('2', '22Y301', 'Δίκτυα')];
+    const keys = new Set(progressKeys(new Map([['ΝΥ110', ['1']]]), exams));
+    expect(exams.filter(x => isMyCourse(x, keys)).map(x => x.id)).toEqual(['1']);
+    expect(isMyCourse(e('9', '22Υ102', 'Γραμμική Άλγεβρα'), keys)).toBe(true);
+  });
+  it('tells apart two courses with the same name but different codes', () => {
+    const exams = [e('1', 'ΝΥ381', 'Ψηφιακή Επεξεργασία Σημάτων'), e('2', '24Υ381', 'Ψηφιακή Επεξεργασία Σημάτων')];
+    const keys = new Set(progressKeys(new Map([['ΝΥ381', ['1']]]), exams));
+    expect(exams.filter(x => isMyCourse(x, keys)).map(x => x.id)).toEqual(['1']);
+  });
+  it('is empty when nothing matched', () => expect(progressKeys(new Map(), [])).toEqual([]));
 });

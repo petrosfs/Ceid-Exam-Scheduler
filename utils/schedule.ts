@@ -155,6 +155,9 @@ export interface ExamGroup { key: string; sessions: ExamWithSelection[] }
 
 const isLab = (exam: Pick<Exam, 'name'>): boolean => normalizeName(exam.name || '').includes('εργαστηρι');
 
+/** Identifies what the student sits once: the course, with a separate lab exam ("… (Εργαστήριο)") on its own. */
+export const courseGroupKey = (e: Pick<Exam, 'code' | 'name'>): string => `${primaryKey(e)}|${isLab(e) ? 'lab' : ''}`;
+
 /**
  * Groups the dates of each course (e.g. the 6 oral sessions of one course), keeping first-seen order. A student sits
  * a course once, so a group is a choice of one date. A separate lab exam ("… (Εργαστήριο)") is a group of its own.
@@ -163,7 +166,7 @@ export function groupSessions(exams: ExamWithSelection[]): ExamGroup[] {
   const groups = new Map<string, ExamGroup>();
   for (const e of exams) {
     // Cells without a course name share a placeholder name; never treat them as one course.
-    const key = e.unnamed ? `unnamed|${e.id}` : `${primaryKey(e)}|${isLab(e) ? 'lab' : ''}`;
+    const key = e.unnamed ? `unnamed|${e.id}` : courseGroupKey(e);
     const g = groups.get(key);
     if (g) g.sessions.push(e);
     else groups.set(key, { key, sessions: [e] });

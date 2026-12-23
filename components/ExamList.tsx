@@ -1,6 +1,6 @@
 import React from 'react';
-import { ExamWithSelection, Language } from '../types';
-import { getGoogleCalendarLink } from '../utils/ics';
+import { Exam, ExamWithSelection, Language } from '../types';
+import { CalendarIcon, GoogleCalendarLink } from './GoogleCalendarLink';
 import { groupSessions } from '../utils/schedule';
 import { SessionGroupCard } from './SessionGroupCard';
 import { RoomText } from './RoomText';
@@ -17,10 +17,12 @@ interface ExamListProps {
   changedIds: Set<string>;            // exams that changed since the previous PDF
   gaps: Map<string, number>;          // exam id -> free days before it
   nameOf: (id: string) => string;
+  isInCalendar: (exam: Exam) => boolean;
+  onCalendarOpened: (exam: Exam) => void;
   rooms: Record<string, string>;      // room abbreviation -> full name, from the PDF
 }
 
-export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSetSelected, onUpdateDuration, onUpdateReminders, language, conflicts, changedIds, gaps, nameOf, rooms }) => {
+export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSetSelected, onUpdateDuration, onUpdateReminders, language, conflicts, changedIds, gaps, nameOf, isInCalendar, onCalendarOpened, rooms }) => {
   const t = translations[language];
 
   const reminderOptions = [
@@ -67,6 +69,8 @@ export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSet
               conflicts={conflicts}
               changedIds={changedIds}
               nameOf={nameOf}
+              isInCalendar={isInCalendar}
+              onCalendarOpened={onCalendarOpened}
               rooms={rooms}
               onToggleSelect={onToggleSelect}
               onSetSelected={onSetSelected}
@@ -136,18 +140,9 @@ export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSet
               </div>
             </div>
             
-            <a 
-              href={getGoogleCalendarLink(exam)} 
-              target="_blank" 
-              rel="noreferrer"
-              className="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors p-1"
-              title={t.addOneToGCal}
-              aria-label={t.addOneToGCal}
-            >
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-              </svg>
-            </a>
+            <GoogleCalendarLink exam={exam} onOpened={onCalendarOpened} title={isInCalendar(exam) ? t.gcalOpenedHint : t.addOneToGCal} className="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors p-1">
+              <CalendarIcon added={isInCalendar(exam)} className="h-5 w-5" />
+            </GoogleCalendarLink>
           </div>
 
           <h3 className="font-bold text-slate-800 dark:text-slate-100 text-lg leading-tight mb-2 min-h-14 flex items-center">

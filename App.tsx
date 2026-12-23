@@ -4,7 +4,7 @@ import { Exam, ExamWithSelection, UploadStatus, CourseCategory, Language, Theme 
 import { ExamList } from './components/ExamList';
 import { CalendarView } from './components/CalendarView';
 import { PrintView } from './components/PrintView';
-import { GoogleImportGuide } from './components/GoogleImportGuide';
+import { GoogleCalendarModal } from './components/GoogleCalendarModal';
 import { translations, toGreekUpperCase, formatDate, fill } from './utils/i18n';
 import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, ExamChange, matchesSearch, matchesSemester, chooseSession, groupSessions, isCourseOn, setSelection } from './utils/schedule';
 import { restoreExams as restoreSaved, restoreAnnouncements } from './utils/restore';
@@ -12,8 +12,9 @@ import { AnnouncementsPanel } from './components/AnnouncementsPanel';
 import { emptyAnnouncements, type Announcements } from './utils/announcements';
 import { ProgressImportModal } from './components/ProgressImportModal';
 import { ProgressGuideModal } from './components/ProgressGuideModal';
-import { parseProgressExport, pendingCourses, matchCourses, type ProgressCourse } from './utils/progressImport';
+import { parseProgressExport, pendingCourses, matchCourses, progressKeys, type ProgressCourse } from './utils/progressImport';
 import { parseLatestJson, shouldOfferUpdate, sha256Hex, type LatestSchedule } from './utils/latestSchedule';
+import { calendarState, markOpened, undoOpened, restoreCalendarLog, type CalendarLog } from './utils/gcalProgress';
 import { load, save, remove, KEYS } from './utils/storage';
 
 type SortField = 'date' | 'name' | 'semester';
@@ -82,11 +83,17 @@ function AppContent() {
   const [unnamedExams, setUnnamedExams] = useState<ExamWithSelection[]>([]);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [showUnnamedModal, setShowUnnamedModal] = useState(false);
-  const [showGcalGuide, setShowGcalGuide] = useState(false);
+  const [showGcal, setShowGcal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilters, setActiveFilters] = useState<CourseCategory[]>([]);
   const [semesterFilter, setSemesterFilter] = useState('');
   const [showSelectedOnly, setShowSelectedOnly] = useState(false);
+  const [progressCourses, setProgressCourses] = useState<Set<string>>(() => {
+    const saved = load<string[]>(KEYS.progressCourses);
+    return new Set(Array.isArray(saved) ? saved : []);
+  });
+  const [showProgressOnly, setShowProgressOnly] = useState(false);
+  const [gcalLog, setGcalLog] = useState<CalendarLog>(() => restoreCalendarLog(load(KEYS.gcalLog)));
   const [view, setView] = useState<View>('list');
   const [foundCount, setFoundCount] = useState(0);
   const [globalReminder, setGlobalReminder] = useState<number>(60);
@@ -163,12 +170,17 @@ function AppContent() {
   const hasUnknownCategory = exams.some(e => e.category === CourseCategory.UNKNOWN);
   const categoryChips = Object.values(CourseCategory).filter(c => c !== CourseCategory.UNKNOWN || hasUnknownCategory);
 
+  // The "From Progress" filter exists only when the current schedule has courses that came from a Progress import.
+  const hasProgressCourses = useMemo(() => exams.some(e => isMyCourse(e, progressCourses)), [exams, progressCourses]);
+  const progressOnly = showProgressOnly && hasProgressCourses;
+
   const filteredExams = useMemo(() => {
     const filtered = exams.filter(exam => {
       return matchesSearch(exam, searchQuery)
         && (activeFilters.length === 0 || activeFilters.includes(exam.category))
         && matchesSemester(exam, semesterFilter)
-        && (!showSelectedOnly || exam.selected || exam.awaitingSlot);
+        && (!showSelectedOnly || exam.selected || exam.awaitingSlot)
+        && (!progressOnly || isMyCourse(exam, progressCourses));
     });
     return filtered.sort((a, b) => {
       let c = 0;
@@ -177,10 +189,11 @@ function AppContent() {
       else c = a.semester.localeCompare(b.semester, undefined, { numeric: true });
       return sortOrder === 'asc' ? c : -c;
     });
-  }, [exams, searchQuery, activeFilters, semesterFilter, showSelectedOnly, sortField, sortOrder, language]);
+  }, [exams, searchQuery, activeFilters, semesterFilter, showSelectedOnly, progressOnly, progressCourses, sortField, sortOrder, language]);
 
   const selectedExams = useMemo(() => exams.filter(e => e.selected), [exams]);
   const selectedCount = selectedExams.length;
+  const inCalendarCount = selectedExams.filter(e => calendarState(gcalLog, e).state === 'added').length;
   const awaitingNames = useMemo(
     () => groupSessions(exams.filter(e => e.awaitingSlot)).map(({ sessions: [e] }) => e.code ? `${e.name} (${e.code})` : e.name),
     [exams]);
@@ -306,6 +319,9 @@ function AppContent() {
     if (!progressImport) return;
     const ids = new Set([...progressImport.matched.values()].flat());
     setExams(prev => setSelection(prev, e => ids.has(e.id)));
+    const keys = progressKeys(progressImport.matched, exams);
+    setProgressCourses(new Set(keys));
+    save(KEYS.progressCourses, keys);
     setProgressImport(null);
   };
 
@@ -380,11 +396,26 @@ function AppContent() {
   const forgetMyCourses = () => {
     setMyCourses(new Set());
     save(KEYS.myCourses, []);
+    setProgressCourses(new Set());
+    remove(KEYS.progressCourses);
     selectEverything();
   };
 
   const toggleFilter = (category: CourseCategory) =>
     setActiveFilters(prev => prev.includes(category) ? prev.filter(c => c !== category) : [...prev, category]);
+
+  // Saved at once (a phone may switch to the calendar app right away), but shown only after the browser has followed
+  // the link: re-rendering during the click would point the "Next" link to the following exam.
+  const handleCalendarOpened = (exam: Exam) => {
+    const next = markOpened(gcalLog, exam);
+    save(KEYS.gcalLog, next);
+    setTimeout(() => setGcalLog(next), 0);
+  };
+  const handleCalendarUndo = (exam: Exam) => {
+    const next = undoOpened(gcalLog, exam);
+    save(KEYS.gcalLog, next);
+    setGcalLog(next);
+  };
 
   const handleExport = () => downloadICS(selectedExams);
 
@@ -542,6 +573,12 @@ function AppContent() {
                 <span className={`w-2 h-2 rounded-full ${showSelectedOnly ? 'bg-white' : 'bg-slate-300 dark:bg-slate-600'}`}></span>
                 {t.filterSelected}
               </button>
+              {hasProgressCourses && (
+                <button onClick={() => setShowProgressOnly(!progressOnly)} aria-pressed={progressOnly} className={`${chipClass(progressOnly, 'blue')} flex items-center gap-2`}>
+                  <span className={`w-2 h-2 rounded-full ${progressOnly ? 'bg-white' : 'bg-slate-300 dark:bg-slate-600'}`}></span>
+                  {t.filterProgress}
+                </button>
+              )}
               <div className="w-px h-8 bg-slate-200 dark:bg-slate-700 mx-1 hidden md:block"></div>
               {categoryChips.map(category => (
                 <button key={category} onClick={() => toggleFilter(category)} className={chipClass(activeFilters.includes(category))}>
@@ -635,6 +672,8 @@ function AppContent() {
             changedIds={changedIds}
             gaps={gaps}
             nameOf={id => nameById.get(id) ?? ''}
+            isInCalendar={e => calendarState(gcalLog, e).state === 'added'}
+            onCalendarOpened={handleCalendarOpened}
             rooms={announcements.rooms}
           />
         ) : (
@@ -649,11 +688,12 @@ function AppContent() {
               <span className="font-semibold whitespace-nowrap">{t.downloadICS}</span>
               <span className="bg-white/20 dark:bg-slate-900/10 text-[10px] px-1.5 py-0.5 rounded-full">{selectedCount}</span>
             </button>
-            <button onClick={() => setShowGcalGuide(true)} className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 dark:bg-indigo-500 text-white px-4 sm:px-6 py-3 rounded-2xl hover:scale-[1.02] transition-all">
+            <button onClick={() => setShowGcal(true)} className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 dark:bg-indigo-500 text-white px-4 sm:px-6 py-3 rounded-2xl hover:scale-[1.02] transition-all">
               <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
               <span className="font-semibold whitespace-nowrap">{t.addToGCal}</span>
+              {inCalendarCount > 0 && <span className="bg-white/20 text-[10px] px-1.5 py-0.5 rounded-full">{inCalendarCount}/{selectedCount}</span>}
             </button>
           </div>
         </div>
@@ -751,8 +791,8 @@ function AppContent() {
       </div>
 
       {status === 'success' && <PrintView exams={selectedExams} language={language} />}
-      {showGcalGuide && (
-        <GoogleImportGuide count={selectedCount} language={language} onDownload={handleExport} onClose={() => setShowGcalGuide(false)} />
+      {showGcal && (
+        <GoogleCalendarModal exams={selectedExams} log={gcalLog} language={language} onOpened={handleCalendarOpened} onUndo={handleCalendarUndo} onDownload={handleExport} onClose={() => setShowGcal(false)} />
       )}
     </>
   );

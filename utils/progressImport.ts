@@ -1,8 +1,8 @@
 // Reads the file that Progress gives with "Export" on the "Ακαδημαϊκό Έργο" page and finds the student's
 // courses in the exam schedule. The file is read only in the browser; nothing from it is stored except
-// which exams end up selected. Despite its .xls name it is tab-separated text in windows-1253.
+// which exams end up selected and which courses of the schedule matched (for the "From Progress" filter). Despite its .xls name it is tab-separated text in windows-1253.
 import { Exam } from '../types';
-import { codeTokens, normalizeCode } from './schedule';
+import { codeTokens, courseKeys, normalizeCode } from './schedule';
 
 export interface ProgressCourse { code: string; title: string; year: string; period: string; passed: boolean }
 
@@ -84,4 +84,17 @@ export function matchCourses(courses: ProgressCourse[], exams: Exam[]): { matche
     else unmatched.push(c);
   }
   return { matched, unmatched };
+}
+
+/**
+ * Course keys of the matched exams, saved for the "From Progress" filter; they also recognise the courses in a newer PDF.
+ * The name counts only without a code: ΝΥ381 and 24Υ381 are different courses with the same name.
+ */
+export function progressKeys(matched: Map<string, string[]>, exams: Exam[]): string[] {
+  const ids = new Set([...matched.values()].flat());
+  return [...new Set(exams.filter(e => ids.has(e.id)).flatMap(e => {
+    const keys = courseKeys(e);
+    const codes = keys.filter(k => k.startsWith('code:'));
+    return codes.length ? codes : keys;
+  }))];
 }

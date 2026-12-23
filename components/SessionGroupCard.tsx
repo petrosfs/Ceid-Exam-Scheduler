@@ -1,8 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { ExamGroup, isCourseOn } from '../utils/schedule';
-import { getGoogleCalendarLink } from '../utils/ics';
+import { CalendarIcon, GoogleCalendarLink } from './GoogleCalendarLink';
 import { translations, toGreekUpperCase, formatDate, fill } from '../utils/i18n';
-import { Language } from '../types';
+import { Exam, Language } from '../types';
 import { RoomText } from './RoomText';
 
 interface Props {
@@ -11,6 +11,8 @@ interface Props {
   conflicts: Map<string, string[]>;
   changedIds: Set<string>;
   nameOf: (id: string) => string;
+  isInCalendar: (exam: Exam) => boolean;
+  onCalendarOpened: (exam: Exam) => void;
   rooms: Record<string, string>;
   onToggleSelect: (id: string) => void;
   onSetSelected: (ids: string[], selected: boolean) => void;
@@ -23,7 +25,7 @@ interface Props {
 
 /** One card for a course with several exam dates (e.g. oral exams over several days), of which the student sits one. */
 export const SessionGroupCard: React.FC<Props> = ({
-  group, language, conflicts, changedIds, nameOf, rooms: roomNames, onToggleSelect, onSetSelected, onUpdateReminders, onUpdateDuration, gaps, reminderLabel, reminderOptions,
+  group, language, conflicts, changedIds, nameOf, isInCalendar, onCalendarOpened, rooms: roomNames, onToggleSelect, onSetSelected, onUpdateReminders, onUpdateDuration, gaps, reminderLabel, reminderOptions,
 }) => {
   const t = translations[language];
   const { sessions } = group;
@@ -109,9 +111,9 @@ export const SessionGroupCard: React.FC<Props> = ({
               {s.fromAnnouncement && <span title={t.fromAnnouncementHint} className="text-[10px] font-bold px-1.5 rounded-full bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300">{toGreekUpperCase(t.fromAnnouncement)}</span>}
               {changedIds.has(s.id) && <span className="text-[10px] font-bold px-1.5 rounded-full bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300">{toGreekUpperCase(t.changed)}</span>}
               {overlaps && <span title={fill(t.conflictWith, { names: overlaps.map(nameOf).join(', ') })} className="text-[10px] font-bold px-1.5 rounded-full bg-red-600 text-white">{toGreekUpperCase(t.conflict)}</span>}
-              <a href={getGoogleCalendarLink(s)} target="_blank" rel="noreferrer" className="ml-auto text-slate-400 hover:text-indigo-600" title={t.addOneToGCal} aria-label={t.addOneToGCal}>
-                <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-              </a>
+              <GoogleCalendarLink exam={s} onOpened={onCalendarOpened} title={isInCalendar(s) ? t.gcalOpenedHint : t.addOneToGCal} className="ml-auto text-slate-400 hover:text-indigo-600">
+              <CalendarIcon added={isInCalendar(s)} className="h-4 w-4" />
+            </GoogleCalendarLink>
             </li>
           );
         })}
