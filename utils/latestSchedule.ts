@@ -1,5 +1,5 @@
 // The latest exam schedule published on the department site (ceid.upatras.gr, a WordPress site).
-// A daily GitHub Action (scripts/fetch-latest.ts) copies it to public/schedules/ so the app can offer it
+// A GitHub Action (scripts/fetch-latest.ts) copies it to public/schedules/ so the app can offer it
 // without the student downloading and uploading the PDF; browsers cannot read ceid.upatras.gr directly (CORS).
 
 export interface WpPost { date: string; link: string; title: { rendered: string }; content: { rendered: string } }

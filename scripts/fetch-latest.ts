@@ -1,4 +1,4 @@
-// Run daily by .github/workflows/check-schedule.yml: finds the newest exam schedule on ceid.upatras.gr,
+// Run by .github/workflows/check-schedule.yml: finds the newest exam schedule on ceid.upatras.gr,
 // checks that the app can read it, and copies it to public/schedules/ (with latest.json) when it changed.
 // Usage: npm run fetch-latest            (CEID_SITE=http://localhost:8000 for a local test)
 import fs from 'node:fs';

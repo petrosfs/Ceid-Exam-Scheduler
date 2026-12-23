@@ -19,7 +19,7 @@ function serviceWorker(): Plugin {
     name: 'ceid-service-worker',
     apply: 'build',
     generateBundle(_, bundle) {
-      // Top-level public files only; schedules/ changes daily and is always fetched from the network.
+      // Top-level public files only; schedules/ can change any day and is always fetched from the network.
       const publicDir = path.resolve(__dirname, 'public');
       const publicFiles = fs.readdirSync(publicDir).filter(f => fs.statSync(path.join(publicDir, f)).isFile());
       files = ['./', ...Object.keys(bundle).filter(f => !f.endsWith('.map')), ...publicFiles].map(f => (f === './' ? f : `./${f}`));

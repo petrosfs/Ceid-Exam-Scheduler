@@ -7,6 +7,7 @@ import { PrintView } from './components/PrintView';
 import { GoogleCalendarModal } from './components/GoogleCalendarModal';
 import { translations, toGreekUpperCase, formatDate, fill } from './utils/i18n';
 import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, ExamChange, matchesSearch, matchesSemester, chooseSession, groupSessions, isCourseOn, setSelection } from './utils/schedule';
+import { carryChoices } from './utils/carryChoices';
 import { restoreExams as restoreSaved, restoreAnnouncements } from './utils/restore';
 import { AnnouncementsPanel } from './components/AnnouncementsPanel';
 import { emptyAnnouncements, type Announcements } from './utils/announcements';
@@ -112,7 +113,7 @@ function AppContent() {
   const [progressImport, setProgressImport] = useState<{ courses: ProgressCourse[]; matched: Map<string, string[]>; unmatched: ProgressCourse[] } | null>(null);
   const [loadedSha, setLoadedSha] = useState<string | null>(() => load<string>(KEYS.lastScheduleSha));
 
-  // The newest schedule published on ceid.upatras.gr (copied daily to schedules/ by a GitHub Action). Optional.
+  // The newest schedule published on ceid.upatras.gr (copied to schedules/ by a GitHub Action). Optional.
   useEffect(() => {
     fetch(`${import.meta.env.BASE_URL}schedules/latest.json`, { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
@@ -154,6 +155,7 @@ function AppContent() {
   useEffect(() => {
     if (status === 'success' && exams.length > 0) {
       save(KEYS.exams, exams);
+      save(KEYS.choices, exams);
       setMyCourses(prev => {
         const next = updateMyCourses(prev, exams);
         save(KEYS.myCourses, [...next]);
@@ -233,14 +235,20 @@ function AppContent() {
       pendingMeta.current = null;
     }
     const previous = load<{ exams: Exam[] }>(KEYS.lastImport);
-    setChanges(previous?.exams?.length ? diffSchedules(previous.exams, stripSelection(list)) : null);
+    const diff = previous?.exams?.length ? diffSchedules(previous.exams, stripSelection(list)) : null;
+    setChanges(diff);
     save(KEYS.lastImport, { savedAt: new Date().toISOString(), exams: stripSelection(list) });
 
     // Pre-select the courses chosen in earlier schedules; if none match (or all do), keep everything selected.
     const matches = myCourses.size ? list.filter(e => isMyCourse(e, myCourses)).length : 0;
     const useMine = matches > 0 && matches < list.length;
-    const finalList = setSelection(list, e => !useMine || isMyCourse(e, myCourses));
-    setAutoSelected(useMine ? matches : 0);
+    const wanted = (e: ExamWithSelection) => !useMine || isMyCourse(e, myCourses);
+    // Another version of the same exam period (diff is null otherwise): keep everything the student had set.
+    const choices = diff ? restoreExams(load(KEYS.choices)) : [];
+    const finalList = choices.length ? carryChoices(list, choices, previous!.exams, wanted) : setSelection(list, wanted);
+    const courses = groupSessions(finalList);
+    const kept = courses.filter(g => isCourseOn(g.sessions)).length;
+    setAutoSelected(kept < courses.length ? kept : 0);
     setExams(finalList);
     setSearchQuery('');
     setSemesterFilter('');

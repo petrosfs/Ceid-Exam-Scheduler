@@ -1,10 +1,21 @@
 name: Check for a new exam schedule
 
-# Once a day, looks for a new or updated exam schedule on ceid.upatras.gr and, if there is one,
+# Once a day while exam schedules are published and corrected, looks for a new or updated exam schedule on ceid.upatras.gr and, if there is one,
 # copies it to public/schedules/ and redeploys the site.
 on:
   schedule:
-    - cron: '17 5 * * *'   # 05:17 UTC (07:17/08:17 in Greece)
+    # 05:17 UTC (07:17/08:17 in Greece); GitHub often starts it hours later.
+    # Winter exams: 10 December - 10 February
+    - cron: '17 5 10-31 12 *'
+    - cron: '17 5 * 1 *'
+    - cron: '17 5 1-10 2 *'
+    # Spring exams: 10 May - 10 July
+    - cron: '17 5 10-31 5 *'
+    - cron: '17 5 * 6 *'
+    - cron: '17 5 1-10 7 *'
+    # Resits: 1 August - 20 September
+    - cron: '17 5 * 8 *'
+    - cron: '17 5 1-20 9 *'
   workflow_dispatch:
 
 permissions:

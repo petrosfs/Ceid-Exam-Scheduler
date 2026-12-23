@@ -1,6 +1,7 @@
 // Small wrapper around localStorage: data stays on this device only; failures (private mode, full storage) are ignored.
 export const KEYS = {
   exams: 'ceid_scheduler_last_exams',
+  choices: 'ceid_scheduler_choices', // the last schedule with the student's choices; survives "New", unlike exams
   lastImport: 'ceid_scheduler_last_import',
   myCourses: 'ceid_scheduler_my_courses',
   progressCourses: 'ceid_scheduler_progress_courses',
