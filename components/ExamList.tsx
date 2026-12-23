@@ -140,7 +140,7 @@ export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSet
               </div>
             </div>
             
-            <GoogleCalendarLink exam={exam} onOpened={onCalendarOpened} title={isInCalendar(exam) ? t.gcalOpenedHint : t.addOneToGCal} className="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors p-1">
+            <GoogleCalendarLink exam={exam} onOpened={onCalendarOpened} confirmText={isInCalendar(exam) ? fill(t.gcalAgain, { name: exam.name }) : undefined} title={isInCalendar(exam) ? t.gcalAddedHint : t.addOneToGCal} className="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors p-1">
               <CalendarIcon added={isInCalendar(exam)} className="h-5 w-5" />
             </GoogleCalendarLink>
           </div>

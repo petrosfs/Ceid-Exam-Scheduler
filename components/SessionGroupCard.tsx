@@ -111,7 +111,7 @@ export const SessionGroupCard: React.FC<Props> = ({
               {s.fromAnnouncement && <span title={t.fromAnnouncementHint} className="text-[10px] font-bold px-1.5 rounded-full bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300">{toGreekUpperCase(t.fromAnnouncement)}</span>}
               {changedIds.has(s.id) && <span className="text-[10px] font-bold px-1.5 rounded-full bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300">{toGreekUpperCase(t.changed)}</span>}
               {overlaps && <span title={fill(t.conflictWith, { names: overlaps.map(nameOf).join(', ') })} className="text-[10px] font-bold px-1.5 rounded-full bg-red-600 text-white">{toGreekUpperCase(t.conflict)}</span>}
-              <GoogleCalendarLink exam={s} onOpened={onCalendarOpened} title={isInCalendar(s) ? t.gcalOpenedHint : t.addOneToGCal} className="ml-auto text-slate-400 hover:text-indigo-600">
+              <GoogleCalendarLink exam={s} onOpened={onCalendarOpened} confirmText={isInCalendar(s) ? fill(t.gcalAgain, { name: s.name }) : undefined} title={isInCalendar(s) ? t.gcalAddedHint : t.addOneToGCal} className="ml-auto text-slate-400 hover:text-indigo-600">
               <CalendarIcon added={isInCalendar(s)} className="h-4 w-4" />
             </GoogleCalendarLink>
             </li>

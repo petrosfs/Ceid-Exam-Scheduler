@@ -14,7 +14,7 @@ import { ProgressImportModal } from './components/ProgressImportModal';
 import { ProgressGuideModal } from './components/ProgressGuideModal';
 import { parseProgressExport, pendingCourses, matchCourses, progressKeys, type ProgressCourse } from './utils/progressImport';
 import { parseLatestJson, shouldOfferUpdate, sha256Hex, type LatestSchedule } from './utils/latestSchedule';
-import { calendarState, markOpened, undoOpened, restoreCalendarLog, type CalendarLog } from './utils/gcalProgress';
+import { byDate, calendarState, markOpened, markSaved, undoOpened, restoreCalendarLog, type CalendarLog } from './utils/gcalProgress';
 import { load, save, remove, KEYS } from './utils/storage';
 
 type SortField = 'date' | 'name' | 'semester';
@@ -145,6 +145,8 @@ function AppContent() {
     if (restored.length) {
       setExams(restored);
       setStatus('success');
+      // A phone may have closed the page while the calendar was open: ask again if the exam was saved.
+      if (restored.some(e => calendarState(gcalLog, e).state === 'opened')) setShowGcal(true);
     }
   }, []);
 
@@ -198,6 +200,7 @@ function AppContent() {
   const awaitingNames = useMemo(
     () => groupSessions(exams.filter(e => e.awaitingSlot)).map(({ sessions: [e] }) => e.code ? `${e.name} (${e.code})` : e.name),
     [exams]);
+  const askingExam = useMemo(() => byDate(exams).find(e => calendarState(gcalLog, e).state === 'opened'), [exams, gcalLog]);
   const conflicts = useMemo(() => findConflicts(exams), [exams]);
   const gaps = useMemo(() => studyGaps(exams), [exams]);
   const nameById = useMemo(() => new Map(exams.map(e => [e.id, e.name])), [exams]);
@@ -410,7 +413,15 @@ function AppContent() {
   const handleCalendarOpened = (exam: Exam) => {
     const next = markOpened(gcalLog, exam);
     save(KEYS.gcalLog, next);
-    setTimeout(() => setGcalLog(next), 0);
+    setTimeout(() => {
+      setGcalLog(next);
+      if (calendarState(next, exam).state === 'opened') setShowGcal(true); // the question is waiting when the student comes back
+    }, 0);
+  };
+  const handleCalendarSaved = (list: Exam[]) => {
+    const next = list.reduce(markSaved, gcalLog);
+    save(KEYS.gcalLog, next);
+    setGcalLog(next);
   };
   const handleCalendarUndo = (exam: Exam) => {
     const next = undoOpened(gcalLog, exam);
@@ -717,19 +728,19 @@ function AppContent() {
       <div className="min-h-screen bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 transition-colors font-sans print:hidden">
         <nav className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex justify-between h-16">
-              <button onClick={clearData} className="flex items-center gap-3 hover:opacity-80 transition-opacity cursor-pointer group" aria-label="Home">
-                <div className="p-2 bg-indigo-600 dark:bg-indigo-500 rounded-lg text-white shadow-lg shadow-indigo-200 dark:shadow-none group-hover:scale-105 transition-transform">
+            <div className="flex justify-between gap-2 h-16">
+              <button onClick={clearData} className="flex items-center gap-2 sm:gap-3 min-w-0 hover:opacity-80 transition-opacity cursor-pointer group" aria-label="Home">
+                <div className="shrink-0 p-2 bg-indigo-600 dark:bg-indigo-500 rounded-lg text-white shadow-lg shadow-indigo-200 dark:shadow-none group-hover:scale-105 transition-transform">
                   <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                   </svg>
                 </div>
-                <div className="text-left">
-                  <h1 className="text-xl font-bold bg-clip-text text-transparent bg-linear-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400">{t.appTitle}</h1>
-                  <p className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold">{toGreekUpperCase(t.university)}</p>
+                <div className="text-left min-w-0">
+                  <h1 className="text-base sm:text-xl font-bold truncate bg-clip-text text-transparent bg-linear-to-r from-indigo-600 to-violet-600 dark:from-indigo-400 dark:to-violet-400">{t.appTitle}</h1>
+                  <p className="text-[9px] sm:text-[10px] text-slate-500 dark:text-slate-400 uppercase sm:tracking-widest font-semibold truncate">{toGreekUpperCase(t.university)}</p>
                 </div>
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 sm:gap-2 shrink-0">
                 <button onClick={() => setTheme(p => p === 'light' ? 'dark' : 'light')} className="p-2 text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg" title={t.toggleTheme} aria-label={t.toggleTheme}>
                   {theme === 'light' ? (
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" /></svg>
@@ -803,7 +814,7 @@ function AppContent() {
 
       {status === 'success' && <PrintView exams={selectedExams} language={language} />}
       {showGcal && (
-        <GoogleCalendarModal exams={selectedExams} log={gcalLog} language={language} onOpened={handleCalendarOpened} onUndo={handleCalendarUndo} onDownload={handleExport} onClose={() => setShowGcal(false)} />
+        <GoogleCalendarModal exams={selectedExams} asking={askingExam} log={gcalLog} language={language} onOpened={handleCalendarOpened} onSaved={handleCalendarSaved} onUndo={handleCalendarUndo} onDownload={list => downloadICS(exams.filter(e => list.some(x => x.id === e.id)))} onClose={() => setShowGcal(false)} />
       )}
     </>
   );

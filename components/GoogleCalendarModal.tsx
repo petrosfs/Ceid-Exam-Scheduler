@@ -5,12 +5,14 @@ import { translations, fill, formatDate } from '../utils/i18n';
 import { GoogleCalendarLink } from './GoogleCalendarLink';
 
 interface Props {
-  exams: Exam[];
+  exams: Exam[];      // the selected exams
+  asking?: Exam;      // opened, waiting for "did you save it?" (may be an exam that is not selected)
   log: CalendarLog;
   language: Language;
   onOpened: (exam: Exam) => void;
+  onSaved: (exams: Exam[]) => void;
   onUndo: (exam: Exam) => void;
-  onDownload: () => void;
+  onDownload: (exams: Exam[]) => void;
   onClose: () => void;
 }
 
@@ -18,7 +20,7 @@ const IMPORT_URL = 'https://calendar.google.com/calendar/r/settings/export';
 const NEW_CALENDAR_URL = 'https://calendar.google.com/calendar/r/settings/createcalendar';
 
 /** Adds the selected exams to Google Calendar one by one, keeping track of what is left; the .ics import is the alternative. */
-export const GoogleCalendarModal: React.FC<Props> = ({ exams, log, language, onOpened, onUndo, onDownload, onClose }) => {
+export const GoogleCalendarModal: React.FC<Props> = ({ exams, asking, log, language, onOpened, onSaved, onUndo, onDownload, onClose }) => {
   const t = translations[language];
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -28,7 +30,8 @@ export const GoogleCalendarModal: React.FC<Props> = ({ exams, log, language, onO
 
   const list = byDate(exams);
   const next = nextToAdd(log, list);
-  const done = list.filter(e => calendarState(log, e).state === 'added').length;
+  const left = list.filter(e => calendarState(log, e).state !== 'added');
+  const done = list.length - left.length;
   const when = (e: Pick<CalendarEntry, 'date' | 'time'>) => `${formatDate(e.date, t.locale)} ${e.time}`;
 
   const step = (n: number, text: string, action: React.ReactNode) => (
@@ -51,7 +54,16 @@ export const GoogleCalendarModal: React.FC<Props> = ({ exams, log, language, onO
             <span className="shrink-0 text-sm font-semibold text-slate-600 dark:text-slate-300 mt-0.5" data-testid="gcal-progress">{fill(t.gcalProgress, { n: done, total: list.length })}</span>
           </div>
           <p className="text-sm text-slate-500 dark:text-slate-400 mb-3">{t.gcalIntro}</p>
-          {next ? (
+          {asking ? (
+            <div role="group" aria-label={t.gcalAskTitle} className="p-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20">
+              <p className="text-sm font-semibold text-amber-900 dark:text-amber-100">{t.gcalAskTitle}</p>
+              <p className="text-sm text-amber-900 dark:text-amber-100 mb-3">{asking.name} · {when(asking)}</p>
+              <div className="flex gap-2">
+                <button onClick={() => onSaved([asking])} className="flex-1 px-3 py-2.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold">{t.gcalYes}</button>
+                <button onClick={() => onUndo(asking)} className="flex-1 px-3 py-2.5 rounded-lg bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-100 text-sm font-semibold">{t.gcalNo}</button>
+              </div>
+            </div>
+          ) : next ? (
             <GoogleCalendarLink exam={next} onOpened={onOpened} className="flex items-center justify-center gap-2 w-full px-4 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-center">
               <span className="line-clamp-2">{fill(t.gcalNext, { name: next.name })}</span><span aria-hidden="true">↗</span>
             </GoogleCalendarLink>
@@ -67,22 +79,27 @@ export const GoogleCalendarModal: React.FC<Props> = ({ exams, log, language, onO
               const action = 'shrink-0 px-2 py-2 -mr-2 text-sm font-semibold';
               return (
                 <li key={e.id} data-state={state} className="flex items-center gap-3 py-2">
-                  <span aria-hidden="true" className={`w-4 text-center font-bold ${state === 'added' ? 'text-emerald-600 dark:text-emerald-400' : state === 'changed' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-300 dark:text-slate-600'}`}>
-                    {state === 'added' ? '✓' : state === 'changed' ? '!' : '○'}
+                  <span aria-hidden="true" className={`w-4 text-center font-bold ${state === 'added' ? 'text-emerald-600 dark:text-emerald-400' : state === 'changed' || state === 'opened' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-300 dark:text-slate-600'}`}>
+                    {state === 'added' ? '✓' : state === 'changed' ? '!' : state === 'opened' ? '?' : '○'}
                   </span>
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-slate-800 dark:text-slate-100">{e.name}</p>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{when(e)} · {e.room}{e.code ? ` · ${e.code}` : ''}</p>
                     {old && (
                       <p className="text-xs text-amber-800 dark:text-amber-300">
-                        {fill(state === 'changed' ? t.gcalChanged : t.gcalDeleteOld, { old: `${when(old)}, ${old.room}` })}
+                        {fill(state === 'added' ? t.gcalDeleteOld : t.gcalChanged, { old: `${when(old)}, ${old.room}` })}
                       </p>
                     )}
                   </div>
                   {state === 'added' ? (
                     <button onClick={() => onUndo(e)} className={`${action} text-slate-500 dark:text-slate-400`}>{t.gcalUndo}</button>
+                  ) : state === 'opened' ? (
+                    <span className="shrink-0 text-xs text-amber-800 dark:text-amber-300">{t.gcalWaiting}</span>
                   ) : (
-                    <GoogleCalendarLink exam={e} onOpened={onOpened} className={`${action} text-indigo-600 dark:text-indigo-400`}>{t.gcalOpen} ↗</GoogleCalendarLink>
+                    <div className="shrink-0 flex flex-col items-end">
+                      <GoogleCalendarLink exam={e} onOpened={onOpened} className={`${action} pb-1 text-indigo-600 dark:text-indigo-400`}>{t.gcalOpen} ↗</GoogleCalendarLink>
+                      <button onClick={() => onSaved([e])} className="px-2 pt-1 pb-2 -mr-2 text-xs text-slate-500 dark:text-slate-400 underline">{t.gcalHaveIt}</button>
+                    </div>
                   )}
                 </li>
               );
@@ -94,12 +111,14 @@ export const GoogleCalendarModal: React.FC<Props> = ({ exams, log, language, onO
             <summary className="cursor-pointer px-3 py-2.5 text-sm font-semibold text-slate-700 dark:text-slate-200">{t.gcalIcsTitle}</summary>
             <div className="p-3 pt-1">
               <ol className="space-y-4 mb-3">
-                {step(1, fill(t.gcalStep1, { n: list.length }),
-                  <button onClick={onDownload} className={`${btn} bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900`}>{t.downloadICS}</button>)}
+                {step(1, fill(t.gcalStep1, { n: left.length }),
+                  <button onClick={() => onDownload(left)} disabled={!left.length} className={`${btn} disabled:opacity-50 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900`}>{t.downloadICS}</button>)}
                 {step(2, t.gcalStep2,
                   <a href={NEW_CALENDAR_URL} target="_blank" rel="noreferrer" className={`${btn} bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200`}>{t.gcalCreateCalendar} ↗</a>)}
                 {step(3, t.gcalStep3,
                   <a href={IMPORT_URL} target="_blank" rel="noreferrer" className={`${btn} bg-indigo-600 text-white`}>{t.gcalOpenImport} ↗</a>)}
+                {step(4, t.gcalStep4,
+                  <button onClick={() => onSaved(left)} disabled={!left.length} className={`${btn} disabled:opacity-50 bg-emerald-700 text-white`}>{t.gcalImported}</button>)}
               </ol>
               <p className="text-xs text-slate-500 dark:text-slate-400">{t.gcalOtherApps}</p>
             </div>
