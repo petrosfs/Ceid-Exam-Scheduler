@@ -23,9 +23,9 @@ describe('groupSessions', () => {
     expect(groups.map(g => g.sessions[0].id)).toEqual(['1', '2']);
   });
 
-  it('keeps the same course on two semester pages apart', () => {
+  it('puts the same course on two semester pages in one group: it is sat once', () => {
     const groups = groupSessions([ex('1', 'NΥ381', 'Ψηφιακή Επεξεργασία Σημάτων', '6', '2027-02-11'), ex('2', 'ΝΥ381', 'Ψηφιακή Επεξεργασία Σημάτων', '5', '2027-01-27')]);
-    expect(groups).toHaveLength(2);
+    expect(groups).toHaveLength(1);
   });
 
   it('treats Greek and Latin look-alike letters in codes as the same course', () => {

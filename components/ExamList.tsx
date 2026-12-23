@@ -10,7 +10,6 @@ interface ExamListProps {
   exams: ExamWithSelection[];
   onToggleSelect: (id: string) => void;
   onSetSelected: (ids: string[], selected: boolean) => void;
-  oralIds: Set<string>;               // sessions of oral exams, where only one can be selected
   onUpdateDuration: (id: string, duration: number) => void;
   onUpdateReminders: (id: string, reminders: number[]) => void;
   language: Language;
@@ -21,7 +20,7 @@ interface ExamListProps {
   rooms: Record<string, string>;      // room abbreviation -> full name, from the PDF
 }
 
-export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSetSelected, oralIds, onUpdateDuration, onUpdateReminders, language, conflicts, changedIds, gaps, nameOf, rooms }) => {
+export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSetSelected, onUpdateDuration, onUpdateReminders, language, conflicts, changedIds, gaps, nameOf, rooms }) => {
   const t = translations[language];
 
   const reminderOptions = [
@@ -64,7 +63,6 @@ export const ExamList: React.FC<ExamListProps> = ({ exams, onToggleSelect, onSet
             <SessionGroupCard
               key={group.key}
               group={group}
-              pickOne={oralIds.has(group.sessions[0].id)}
               language={language}
               conflicts={conflicts}
               changedIds={changedIds}

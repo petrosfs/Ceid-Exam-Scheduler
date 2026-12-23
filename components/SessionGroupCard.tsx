@@ -7,7 +7,6 @@ import { RoomText } from './RoomText';
 
 interface Props {
   group: ExamGroup;
-  pickOne: boolean; // an oral exam: only one session can be selected
   language: Language;
   conflicts: Map<string, string[]>;
   changedIds: Set<string>;
@@ -22,23 +21,22 @@ interface Props {
   reminderOptions: { value: number; label: string }[];
 }
 
-/** One card for a course with several exam sessions: one choice for oral exams, any number for the rest. */
+/** One card for a course with several exam dates (e.g. oral exams over several days), of which the student sits one. */
 export const SessionGroupCard: React.FC<Props> = ({
-  group, pickOne, language, conflicts, changedIds, nameOf, rooms: roomNames, onToggleSelect, onSetSelected, onUpdateReminders, onUpdateDuration, gaps, reminderLabel, reminderOptions,
+  group, language, conflicts, changedIds, nameOf, rooms: roomNames, onToggleSelect, onSetSelected, onUpdateReminders, onUpdateDuration, gaps, reminderLabel, reminderOptions,
 }) => {
   const t = translations[language];
   const { sessions } = group;
   const first = sessions[0];
   const selectedCount = sessions.filter(s => s.selected).length;
-  const awaiting = pickOne && sessions.some(s => s.awaitingSlot);
-  const allOn = pickOne ? isCourseOn(sessions) : selectedCount === sessions.length;
-  const partly = pickOne ? awaiting : selectedCount > 0 && selectedCount < sessions.length;
+  const awaiting = sessions.some(s => s.awaitingSlot);
+  const isOn = isCourseOn(sessions);
   const anyConflict = sessions.some(s => s.selected && conflicts.has(s.id));
   const rooms = [...new Set(sessions.map(s => s.room))];
   const allBox = useRef<HTMLInputElement>(null);
   useEffect(() => {
-    if (allBox.current) allBox.current.indeterminate = partly;
-  }, [partly]);
+    if (allBox.current) allBox.current.indeterminate = awaiting;
+  }, [awaiting]);
 
   const ids = sessions.map(s => s.id);
   const reminders = first.reminders;
@@ -54,8 +52,8 @@ export const SessionGroupCard: React.FC<Props> = ({
         <input
           ref={allBox}
           type="checkbox"
-          checked={allOn && !partly}
-          onChange={() => onSetSelected(ids, !allOn)}
+          checked={isOn && !awaiting}
+          onChange={() => onSetSelected(ids, !isOn)}
           aria-label={first.name}
           className="w-5 h-5 text-indigo-600 rounded-sm border-slate-300 dark:border-slate-600 cursor-pointer"
         />
@@ -63,11 +61,6 @@ export const SessionGroupCard: React.FC<Props> = ({
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wider uppercase bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300">
             {toGreekUpperCase(first.category === 'Άγνωστο' ? t.noCategory : first.category)}
           </span>
-          {first.fromAnnouncement && (
-            <span title={t.fromAnnouncementHint} className="text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wider uppercase bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300">
-              {toGreekUpperCase(t.fromAnnouncement)}
-            </span>
-          )}
           <span className="text-[10px] font-bold px-2 py-0.5 rounded-full tracking-wider uppercase bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300">
             {toGreekUpperCase(fill(t.sessionsCount, { n: sessions.length }))}
           </span>
@@ -83,20 +76,20 @@ export const SessionGroupCard: React.FC<Props> = ({
       {first.aliases?.map(alias => <p key={alias} className="text-xs text-slate-500 dark:text-slate-400 mb-1">{alias}</p>)}
       <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
         {t.room}: <span className="font-semibold text-slate-700 dark:text-slate-300">{rooms.map((r, i) => <React.Fragment key={r}>{i > 0 && ' / '}<RoomText room={r} rooms={roomNames} language={language} /></React.Fragment>)}</span>
-        {first.format ? ` · ${first.format}` : ''} · {t.semester}: {first.semester} · {pickOne ? t.oralHint : t.sessionsHint}
+        {first.format ? ` · ${first.format}` : ''} · {t.semester}: {sessions.find(s => s.semester)?.semester || '—'} · {t.oralHint}
       </p>
       {awaiting && <p className="text-xs font-semibold text-amber-800 dark:text-amber-300 mb-2">{t.oralAwaiting}</p>}
 
-      <ul className="space-y-1.5 grow" role={pickOne ? 'radiogroup' : undefined} aria-label={pickOne ? first.name : undefined}>
+      <ul className="space-y-1.5 grow" role="radiogroup" aria-label={first.name}>
         {sessions.map(s => {
           const overlaps = s.selected ? conflicts.get(s.id) : undefined;
           return (
             <li key={s.id} className={`flex flex-wrap items-center gap-x-2 gap-y-1 text-sm rounded-lg px-2 py-1 ${overlaps ? 'bg-red-100/70 dark:bg-red-900/30' : ''}`}>
               <input
-                type={pickOne ? 'radio' : 'checkbox'} name={pickOne ? group.key : undefined}
+                type="radio" name={group.key}
                 checked={s.selected} onChange={() => onToggleSelect(s.id)}
                 aria-label={`${formatDate(s.date, t.locale)} ${s.time}`}
-                className={`w-4 h-4 text-indigo-600 cursor-pointer ${pickOne ? '' : 'rounded-sm'}`}
+                className="w-4 h-4 text-indigo-600 cursor-pointer"
               />
               <span className="font-medium text-slate-900 dark:text-slate-200 capitalize">{formatDate(s.date, t.locale)}</span>
               <span className="text-slate-600 dark:text-slate-400">{s.time} ·</span>
@@ -113,6 +106,7 @@ export const SessionGroupCard: React.FC<Props> = ({
                 </span>
               )}
               {rooms.length > 1 && <span className="text-slate-500">· <RoomText room={s.room} rooms={roomNames} language={language} /></span>}
+              {s.fromAnnouncement && <span title={t.fromAnnouncementHint} className="text-[10px] font-bold px-1.5 rounded-full bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-300">{toGreekUpperCase(t.fromAnnouncement)}</span>}
               {changedIds.has(s.id) && <span className="text-[10px] font-bold px-1.5 rounded-full bg-orange-100 dark:bg-orange-900/40 text-orange-700 dark:text-orange-300">{toGreekUpperCase(t.changed)}</span>}
               {overlaps && <span title={fill(t.conflictWith, { names: overlaps.map(nameOf).join(', ') })} className="text-[10px] font-bold px-1.5 rounded-full bg-red-600 text-white">{toGreekUpperCase(t.conflict)}</span>}
               <a href={getGoogleCalendarLink(s)} target="_blank" rel="noreferrer" className="ml-auto text-slate-400 hover:text-indigo-600" title={t.addOneToGCal} aria-label={t.addOneToGCal}>

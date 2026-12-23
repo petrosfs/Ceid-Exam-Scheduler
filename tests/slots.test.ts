@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
-import { chooseSession, isCourseOn, pickOneIds, setSelection, updateMyCourses } from '../utils/schedule';
+import { chooseSession, groupSessions, isCourseOn, setSelection, updateMyCourses } from '../utils/schedule';
 import { parseSchedule, type PageData } from '../utils/scheduleParser';
 import { restoreExams } from '../utils/restore';
 import { ExamWithSelection } from '../types';
@@ -12,23 +12,31 @@ const load = (name: string): ExamWithSelection[] =>
 const of = (list: ExamWithSelection[], code: string) => list.filter(e => e.code === code);
 const all = () => true;
 
-describe('pickOneIds', () => {
-  it('covers oral exams held in several groups, labelled or not', () => {
-    const list = load('feb2027');
-    const ids = pickOneIds(list);
-    expect(new Set(list.filter(e => ids.has(e.id)).map(e => e.code))).toEqual(new Set(['23Υ207 - ΝΥ282', '23Υ211', '24Y381', 'NΥ381']));
-    const feb25 = load('feb2025');
-    expect(of(feb25, 'ΝΕ574').every(e => pickOneIds(feb25).has(e.id))).toBe(true);
+const labels = (list: ExamWithSelection[], code: string) =>
+  groupSessions(list).filter(g => g.sessions[0].code === code).map(g => g.sessions.map(e => `${e.name} ${e.date}`));
+
+describe('a course is one group, its lab exam another', () => {
+  it('keeps the written and the lab exam of a course apart, and both can be selected', () => {
+    const list = setSelection(load('feb2027'), all);
+    expect(labels(list, '25Υ401')).toEqual([
+      ['Προγραμματισμός Συστημάτων 2027-01-21'],
+      ['Προγραμματισμός Συστημάτων (Εργαστήριο) 2027-02-02'],
+    ]);
+    expect(of(list, '25Υ401').every(e => e.selected)).toBe(true);
   });
-  it('covers a lab exam held on two days in the same room at the same time', () => {
-    const list = load('feb2027');
-    expect(of(list, '23Υ211')).toHaveLength(2);
-    expect(of(list, '23Υ211').every(e => pickOneIds(list).has(e.id))).toBe(true);
+  it('allows one of two dates with the same code and title, whatever the room, time or length', () => {
+    const [a, b] = of(load('feb2027'), '25Υ401');
+    const list = setSelection([a, { ...b, name: a.name }], all);
+    expect(list.map(e => [e.selected, e.awaitingSlot])).toEqual([[false, true], [false, true]]);
+    expect(chooseSession(list, b.id).map(e => e.selected)).toEqual([false, true]);
   });
-  it('leaves out a course with two different parts, which a student may need to sit both', () => {
-    const list = load('feb2027');
-    expect(of(list, '25Υ401')).toHaveLength(2);
-    expect(of(list, '25Υ401').some(e => pickOneIds(list).has(e.id))).toBe(false);
+  it('allows one day of a lab course held on two days', () => {
+    const list = setSelection(load('feb2027'), all);
+    expect(of(list, '23Υ211').map(e => e.awaitingSlot)).toEqual([true, true]);
+  });
+  it('treats a date from the announcements as another date of the same course', () => {
+    const list = setSelection(load('feb2026'), all);
+    expect(of(list, 'ΝΣΜ04').map(e => [!!e.fromAnnouncement, e.awaitingSlot])).toEqual([[false, true], [true, true]]);
   });
 });
 
@@ -62,7 +70,7 @@ describe('one group per oral exam', () => {
     list = setSelection(list, () => false);
     expect(list.some(e => e.selected || e.awaitingSlot)).toBe(false);
   });
-  it('still toggles ordinary exams one by one', () => {
+  it('toggles the written exam without touching the lab exam', () => {
     let list = setSelection(load('feb2027'), all);
     const [a, b] = of(list, '25Υ401');
     list = chooseSession(list, a.id);

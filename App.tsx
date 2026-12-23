@@ -6,7 +6,7 @@ import { CalendarView } from './components/CalendarView';
 import { PrintView } from './components/PrintView';
 import { GoogleImportGuide } from './components/GoogleImportGuide';
 import { translations, toGreekUpperCase, formatDate, fill } from './utils/i18n';
-import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, ExamChange, matchesSearch, matchesSemester, chooseSession, groupSessions, isCourseOn, pickOneIds, setSelection } from './utils/schedule';
+import { findConflicts, studyGaps, isMyCourse, updateMyCourses, diffSchedules, ExamChange, matchesSearch, matchesSemester, chooseSession, groupSessions, isCourseOn, setSelection } from './utils/schedule';
 import { restoreExams as restoreSaved, restoreAnnouncements } from './utils/restore';
 import { AnnouncementsPanel } from './components/AnnouncementsPanel';
 import { emptyAnnouncements, type Announcements } from './utils/announcements';
@@ -181,7 +181,6 @@ function AppContent() {
 
   const selectedExams = useMemo(() => exams.filter(e => e.selected), [exams]);
   const selectedCount = selectedExams.length;
-  const oralIds = useMemo(() => pickOneIds(exams), [exams]);
   const awaitingNames = useMemo(
     () => groupSessions(exams.filter(e => e.awaitingSlot)).map(({ sessions: [e] }) => e.code ? `${e.name} (${e.code})` : e.name),
     [exams]);
@@ -365,9 +364,9 @@ function AppContent() {
     setExams(prev => prev.map(e => ({ ...e, reminders: minutes === 0 ? [] : [minutes] })));
   };
 
-  // An oral exam counts as selected with one group chosen (or still to be chosen).
+  // A course counts as selected with one date chosen (or still to be chosen).
   const allShownSelected = filteredExams.length > 0
-    && groupSessions(filteredExams).every(g => oralIds.has(g.sessions[0].id) ? isCourseOn(g.sessions) : g.sessions.every(e => e.selected));
+    && groupSessions(filteredExams).every(g => isCourseOn(g.sessions));
   const toggleSelectAll = () => {
     setSelected(filteredExams.map(e => e.id), !allShownSelected);
   };
@@ -629,7 +628,6 @@ function AppContent() {
             exams={filteredExams}
             onToggleSelect={toggleSelect}
             onSetSelected={setSelected}
-            oralIds={oralIds}
             onUpdateDuration={updateExamDuration}
             onUpdateReminders={updateExamReminders}
             language={language}
