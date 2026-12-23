@@ -93,6 +93,7 @@ function AppContent() {
     return new Set(Array.isArray(saved) ? saved : []);
   });
   const [showProgressOnly, setShowProgressOnly] = useState(false);
+  const [showProgressMissing, setShowProgressMissing] = useState(false);
   const [gcalLog, setGcalLog] = useState<CalendarLog>(() => restoreCalendarLog(load(KEYS.gcalLog)));
   const [view, setView] = useState<View>('list');
   const [foundCount, setFoundCount] = useState(0);
@@ -170,7 +171,7 @@ function AppContent() {
   const hasUnknownCategory = exams.some(e => e.category === CourseCategory.UNKNOWN);
   const categoryChips = Object.values(CourseCategory).filter(c => c !== CourseCategory.UNKNOWN || hasUnknownCategory);
 
-  // The "From Progress" filter exists only when the current schedule has courses that came from a Progress import.
+  // The "From Progress" filter needs courses of this schedule that came from a Progress import; without them it explains why.
   const hasProgressCourses = useMemo(() => exams.some(e => isMyCourse(e, progressCourses)), [exams, progressCourses]);
   const progressOnly = showProgressOnly && hasProgressCourses;
 
@@ -503,6 +504,13 @@ function AppContent() {
             <button onClick={loadLatest} className="font-semibold underline">{t.latestLoad}</button>
           </div>
         )}
+        {showProgressMissing && !hasProgressCourses && (
+          <div role="status" className="p-3 rounded-xl border border-indigo-200 dark:border-indigo-900/50 bg-indigo-50 dark:bg-indigo-900/20 text-sm text-indigo-900 dark:text-indigo-100 flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="flex-1 min-w-48">{progressCourses.size ? t.progressNoneHere : t.progressNoFile}</span>
+            <button onClick={() => { setShowProgressMissing(false); setShowProgressGuide(true); }} className="font-semibold underline">{t.progressButton}</button>
+            <button onClick={() => setShowProgressMissing(false)} className="opacity-70" aria-label={t.hide}>✕</button>
+          </div>
+        )}
         {awaitingNames.length > 0 && (
           <div className="p-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 text-sm text-amber-900 dark:text-amber-100">
             {fill(t.oralAwaitingBanner, { names: awaitingNames.join(', ') })}
@@ -573,12 +581,14 @@ function AppContent() {
                 <span className={`w-2 h-2 rounded-full ${showSelectedOnly ? 'bg-white' : 'bg-slate-300 dark:bg-slate-600'}`}></span>
                 {t.filterSelected}
               </button>
-              {hasProgressCourses && (
-                <button onClick={() => setShowProgressOnly(!progressOnly)} aria-pressed={progressOnly} className={`${chipClass(progressOnly, 'blue')} flex items-center gap-2`}>
-                  <span className={`w-2 h-2 rounded-full ${progressOnly ? 'bg-white' : 'bg-slate-300 dark:bg-slate-600'}`}></span>
-                  {t.filterProgress}
-                </button>
-              )}
+              <button
+                onClick={() => { if (hasProgressCourses) setShowProgressOnly(!progressOnly); else setShowProgressMissing(true); }}
+                aria-pressed={progressOnly}
+                className={`${chipClass(progressOnly, 'blue')} flex items-center gap-2`}
+              >
+                <span className={`w-2 h-2 rounded-full ${progressOnly ? 'bg-white' : 'bg-slate-300 dark:bg-slate-600'}`}></span>
+                {t.filterProgress}
+              </button>
               <div className="w-px h-8 bg-slate-200 dark:bg-slate-700 mx-1 hidden md:block"></div>
               {categoryChips.map(category => (
                 <button key={category} onClick={() => toggleFilter(category)} className={chipClass(activeFilters.includes(category))}>
@@ -623,6 +633,7 @@ function AppContent() {
               <button onClick={() => window.print()} className="px-3 py-1 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300" disabled={selectedCount === 0}>
                 {t.print}
               </button>
+              <span className="text-[10px] text-slate-500 dark:text-slate-400" title={`${t.version} ${__APP_VERSION__}`}>v{__APP_VERSION__}</span>
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
@@ -684,15 +695,15 @@ function AppContent() {
       {selectedCount > 0 && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-full px-4 md:w-auto">
           <div className="flex flex-row gap-2 bg-white/10 backdrop-blur-md p-1.5 rounded-3xl shadow-2xl border border-white/20">
-            <button onClick={handleExport} className="flex-1 flex items-center justify-center gap-2 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-4 sm:px-6 py-3 rounded-2xl hover:scale-[1.02] transition-all">
-              <span className="font-semibold whitespace-nowrap">{t.downloadICS}</span>
+            <button onClick={handleExport} className="flex-1 flex items-center justify-center gap-2 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-3 sm:px-6 py-3 rounded-2xl hover:scale-[1.02] transition-all">
+              <span className="font-semibold whitespace-nowrap text-sm sm:text-base">{t.downloadICS}</span>
               <span className="bg-white/20 dark:bg-slate-900/10 text-[10px] px-1.5 py-0.5 rounded-full">{selectedCount}</span>
             </button>
-            <button onClick={() => setShowGcal(true)} className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 dark:bg-indigo-500 text-white px-4 sm:px-6 py-3 rounded-2xl hover:scale-[1.02] transition-all">
-              <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <button onClick={() => setShowGcal(true)} className="flex-1 flex items-center justify-center gap-2 bg-indigo-600 dark:bg-indigo-500 text-white px-3 sm:px-6 py-3 rounded-2xl hover:scale-[1.02] transition-all">
+              <svg xmlns="http://www.w3.org/2000/svg" className={`h-5 w-5 ${inCalendarCount > 0 ? 'hidden sm:block' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
-              <span className="font-semibold whitespace-nowrap">{t.addToGCal}</span>
+              <span className="font-semibold whitespace-nowrap text-sm sm:text-base">{t.addToGCal}</span>
               {inCalendarCount > 0 && <span className="bg-white/20 text-[10px] px-1.5 py-0.5 rounded-full">{inCalendarCount}/{selectedCount}</span>}
             </button>
           </div>
