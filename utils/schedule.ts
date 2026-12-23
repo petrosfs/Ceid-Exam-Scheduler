@@ -170,11 +170,15 @@ export function groupSessions(exams: ExamWithSelection[]): ExamGroup[] {
 // ---------- oral exams: one group per student ----------
 
 /**
- * Oral exams are held in several groups and a student sits only one. The PDF rarely says "Προφορική", so three or more
- * sessions of a course count too. Two sessions do not: they can be two parts of one exam (e.g. written and lab).
+ * Oral and lab exams are held in several groups and a student sits only one. The PDF rarely says so, so these count:
+ * three or more sessions of a course, or two that are marked "Προφορική" or share the room and start time.
+ * Two sessions that differ can be two parts of one exam (e.g. written and lab), so the student may need both.
  */
-const isPickOne = (sessions: Exam[]): boolean =>
-  sessions.length >= 3 || (sessions.length === 2 && sessions.every(e => /^προφορικ/iu.test(e.format ?? '')));
+const isPickOne = (sessions: Exam[]): boolean => {
+  if (sessions.length !== 2) return sessions.length > 2;
+  const [a, b] = sessions;
+  return sessions.every(e => /^προφορικ/iu.test(e.format ?? '')) || (a.room !== 'TBA' && a.room === b.room && a.time === b.time);
+};
 
 /** Ids of the sessions that belong to a course where only one session can be selected. Pass the whole schedule. */
 export const pickOneIds = (exams: ExamWithSelection[]): Set<string> =>

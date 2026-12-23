@@ -16,9 +16,14 @@ describe('pickOneIds', () => {
   it('covers oral exams held in several groups, labelled or not', () => {
     const list = load('feb2027');
     const ids = pickOneIds(list);
-    expect(new Set(list.filter(e => ids.has(e.id)).map(e => e.code))).toEqual(new Set(['23Υ207 - ΝΥ282', '24Y381', 'NΥ381']));
+    expect(new Set(list.filter(e => ids.has(e.id)).map(e => e.code))).toEqual(new Set(['23Υ207 - ΝΥ282', '23Υ211', '24Y381', 'NΥ381']));
     const feb25 = load('feb2025');
     expect(of(feb25, 'ΝΕ574').every(e => pickOneIds(feb25).has(e.id))).toBe(true);
+  });
+  it('covers a lab exam held on two days in the same room at the same time', () => {
+    const list = load('feb2027');
+    expect(of(list, '23Υ211')).toHaveLength(2);
+    expect(of(list, '23Υ211').every(e => pickOneIds(list).has(e.id))).toBe(true);
   });
   it('leaves out a course with two different parts, which a student may need to sit both', () => {
     const list = load('feb2027');
